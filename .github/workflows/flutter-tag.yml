@@ -9,6 +9,11 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+-[0-9]+'
       - '[0-9]+.[0-9]+.[0-9]+-[0-9]+'
 
+# LP Remote: fork 仓库默认令牌只读，这里显式授权 contents: write，
+# 否则被调用的 flutter-build.yml 中声明 contents: write 的 job 会 startup_failure
+permissions:
+  contents: write
+
 jobs:
   run-flutter-tag-build:
     uses: ./.github/workflows/flutter-build.yml

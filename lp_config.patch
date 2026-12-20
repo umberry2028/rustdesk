@@ -29,7 +29,7 @@ index 3a84920..466f465 100644
 +        let builtin = match k {
 +            "custom-rendezvous-server" => "124.220.61.230:21116",
 +            "relay-server" => "124.220.61.230:21117",
-+            "api-server" => "http://124.220.61.230:21114",
++            "api-server" => "https://rd.vectinfo.cn",
 +            "key" => "JR5Mh2BPF5LSwLYbx2KaadaF5fcODzPM3DK7gIDWXVo=",
 +            _ => "",
 +        };
