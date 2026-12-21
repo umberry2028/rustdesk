@@ -1293,32 +1293,12 @@ pub fn get_api_server(api: String, custom: String) -> String {
     res
 }
 
-fn get_api_server_(api: String, custom: String) -> String {
-    #[cfg(windows)]
-    if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
-        if !lic.api.is_empty() {
-            return lic.api.clone();
-        }
-    }
-    if !api.is_empty() {
-        return api.to_owned();
-    }
-    let s0 = get_custom_rendezvous_server(custom);
-    if !s0.is_empty() {
-        let s = crate::increase_port(&s0, -2);
-        if s == s0 {
-            let s = if hbb_common::is_ipv6_str(&s) && !s.starts_with('[') {
-                format!("[{s}]")
-            } else {
-                s
-            };
-            return format!("http://{}:{}", s, config::RENDEZVOUS_PORT - 2);
-        } else {
-            return format!("http://{}", s);
-        }
-    }
-    // LP Remote: 默认使用自建 API 服务器，避免回退到官方 admin.rustdesk.com
-    // （官方服务器禁用用户名密码登录，会显示 Google/GitHub/Microsoft 按钮）
+fn get_api_server_(_api: String, _custom: String) -> String {
+    // LP Remote: 个人自用，API 服务器固定为自建地址。
+    // 绝不允许回退到官方 admin.rustdesk.com（禁用密码登录，会显示
+    // Google/GitHub/Microsoft 按钮），也不从 rendezvous 地址推导
+    // http://IP:21114（该端口没有登录服务）。
+    // 忽略传入/缓存/推导的任何其它地址，始终使用我们的服务器。
     "https://rd.vectinfo.cn".to_owned()
 }
 
