@@ -84,18 +84,31 @@ class HomePageState extends State<HomePage> {
             elevation: 0,
             scrolledUnderElevation: 0,
             surfaceTintColor: Colors.transparent,
-            title: appTitle(),
+            title: bind.isCustomClient()
+                ? const Text('可控设备',
+                    style: TextStyle(fontWeight: FontWeight.w600))
+                : appTitle(),
             actions: _pages.elementAt(_selectedIndex).appBarActions,
           ),
-          bottomNavigationBar: ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(22)),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                child: Container(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0x99161B30)
-                      : const Color(0x99FFFFFF),
+          bottomNavigationBar: Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0x99161B30)
+                    : const Color(0x99FFFFFF),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(30),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                   child: BottomNavigationBar(
                     key: navigationBarKey,
                     backgroundColor: Colors.transparent,
