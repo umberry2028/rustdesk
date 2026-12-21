@@ -189,7 +189,7 @@ fn ensure_restricted_dacl(dacl: *const ACL, owner: PSID) -> ResultType<()> {
             // authenticated by process identity (session + executable + elevation)
             // in ensure_server(). Rejecting here leaves the GUI unable to read the
             // server status, i.e. permanently stuck at "not ready", so tolerate it.
-            log::warn!(
+            hbb_common::log::warn!(
                 "IPC server DACL has an extra access rule for {}: {:#x}; tolerated",
                 sid_string(sid).unwrap_or_default(),
                 ace.Mask
