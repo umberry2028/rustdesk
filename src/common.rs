@@ -1317,7 +1317,9 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    "https://admin.rustdesk.com".to_owned()
+    // LP Remote: 默认使用自建 API 服务器，避免回退到官方 admin.rustdesk.com
+    // （官方服务器禁用用户名密码登录，会显示 Google/GitHub/Microsoft 按钮）
+    "https://rd.vectinfo.cn".to_owned()
 }
 
 #[inline]

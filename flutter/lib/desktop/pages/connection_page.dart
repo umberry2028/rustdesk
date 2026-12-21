@@ -380,8 +380,7 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
     var w = LpGlassPanel(
-      radius: 24,
-      blur: 26,
+      radius: 14,
       margin: const EdgeInsets.only(top: 4),
       child: Container(
       width: 320 + 24 * 2,
