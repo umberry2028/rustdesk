@@ -16,6 +16,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/lp_glass.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../models/platform_model.dart';
@@ -378,14 +379,14 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// UI for the remote ID TextField.
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
-    var w = Container(
-      width: 320 + 20 * 2,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-      decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(13)),
-          border: Border.all(color: Theme.of(context).colorScheme.background)),
-      child: Ink(
-        child: Column(
+    var w = LpGlassPanel(
+      radius: 24,
+      blur: 26,
+      margin: const EdgeInsets.only(top: 4),
+      child: Container(
+      width: 320 + 24 * 2,
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+      child: Column(
           children: [
             getConnectionPageTitle(context, false).marginOnly(bottom: 15),
             Row(
@@ -553,22 +554,21 @@ class _ConnectionPageState extends State<ConnectionPage>
             Padding(
               padding: const EdgeInsets.only(top: 13.0),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                SizedBox(
-                  height: 28.0,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      onConnect();
-                    },
-                    child: Text(translate("Connect")),
-                  ),
+                LpGradientButton(
+                  label: translate("Connect"),
+                  height: 34,
+                  onTap: () {
+                    onConnect();
+                  },
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  height: 28.0,
-                  width: 28.0,
+                  height: 34.0,
+                  width: 34.0,
                   decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: Theme.of(context).dividerColor.withOpacity(0.4)),
+                    borderRadius: BorderRadius.circular(17),
                   ),
                   child: Center(
                     child: StatefulBuilder(

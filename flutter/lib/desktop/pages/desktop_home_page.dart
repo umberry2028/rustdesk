@@ -10,6 +10,7 @@ import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
+import 'package:flutter_hbb/lp_glass.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
@@ -130,7 +131,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       value: gFFI.serverModel,
       child: Container(
         width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,
+        color: Colors.transparent,
         child: Stack(
           children: [
             Column(
@@ -180,16 +181,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   buildRightPane(BuildContext context) {
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: Colors.transparent,
       child: ConnectionPage(),
     );
   }
 
   buildIDBoard(BuildContext context) {
     final model = gFFI.serverModel;
-    return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
+    return LpGlassPanel(
+      margin: const EdgeInsets.only(left: 14, right: 12, top: 6),
+      radius: 16,
+      blur: 18,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Container(
+      height: 56,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
@@ -250,6 +255,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -294,8 +300,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
-    return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
+    return LpGlassPanel(
+      margin: EdgeInsets.only(left: 14.0, right: 12, top: 6, bottom: 10),
+      radius: 16,
+      blur: 18,
+      padding: EdgeInsets.fromLTRB(12, 10, 10, 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
@@ -389,10 +398,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildTip(BuildContext context) {
     final isOutgoingOnly = bind.isOutgoingOnly();
     return Padding(
-      padding:
-          const EdgeInsets.only(left: 20.0, right: 16, top: 16.0, bottom: 5),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      child: LpGlassPanel(
+        margin: const EdgeInsets.only(left: 14, right: 12, top: 6, bottom: 4),
+        radius: 16,
+        blur: 18,
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Column(
@@ -423,6 +435,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               style: Theme.of(context).textTheme.bodySmall,
             ),
         ],
+      ),
       ),
     );
   }
