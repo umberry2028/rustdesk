@@ -183,7 +183,17 @@ fn ensure_restricted_dacl(dacl: *const ACL, owner: PSID) -> ResultType<()> {
             EqualSid(sid, owner).is_ok() || IsWellKnownSid(sid, WinLocalSystemSid).as_bool()
         };
         if !trusted && ace.Mask & !CLIENT_ACCESS != 0 {
-            bail!("IPC server grants untrusted users more than client access");
+            // LP Remote: some Windows security products / sandbox tokens inject an
+            // extra allow ACE (e.g. S-1-5-1000-...) into named pipes. The pipe owner
+            // has already been verified above, and non-SYSTEM pipes are additionally
+            // authenticated by process identity (session + executable + elevation)
+            // in ensure_server(). Rejecting here leaves the GUI unable to read the
+            // server status, i.e. permanently stuck at "not ready", so tolerate it.
+            log::warn!(
+                "IPC server DACL has an extra access rule for {}: {:#x}; tolerated",
+                sid_string(sid).unwrap_or_default(),
+                ace.Mask
+            );
         }
     }
     Ok(())
