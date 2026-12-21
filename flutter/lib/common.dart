@@ -387,7 +387,6 @@ class MyTheme {
     ),
     dialogTheme: DialogTheme(
       elevation: 12,
-      backgroundColor: const Color(0xFFFFFFFF),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16.0),
@@ -510,7 +509,6 @@ class MyTheme {
     ),
     dialogTheme: DialogTheme(
       elevation: 20,
-      backgroundColor: const Color(0xF21A1F33),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22.0),
