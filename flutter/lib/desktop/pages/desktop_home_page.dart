@@ -299,8 +299,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         ),
                         child: TextField(
                           controller: _jIdController,
-                          isDense: true,
                           decoration: InputDecoration(
+                            isDense: true,
                             border: InputBorder.none,
                             hintText: '输入设备代码连接，或搜索我的设备',
                             hintStyle: TextStyle(
