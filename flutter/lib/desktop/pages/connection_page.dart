@@ -315,6 +315,59 @@ class _ConnectionPageState extends State<ConnectionPage>
                 Flexible(child: _buildRemoteIDTextField(context)),
               ],
             ).marginOnly(top: 22),
+            if (!isOutgoingOnly && bind.isCustomClient())
+              Container(
+                margin: const EdgeInsets.only(top: 12, left: 12, right: 12),
+                height: 116,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: LpBrand.accentGradient(context),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 18),
+                    Icon(Icons.desktop_windows_outlined,
+                        color: Colors.white.withOpacity(0.9), size: 30),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('本机设备  ${gFFI.serverModel.serverId.text}',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          Text(
+                              '后台服务已启动 · 自动连接 lp 服务器',
+                              style: TextStyle(
+                                  color: Colors.white.withOpacity(0.82),
+                                  fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => onConnect(),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 18),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.18),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text('进入桌面',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             SizedBox(height: 12),
             Divider().paddingOnly(right: 12),
             Expanded(child: PeerTabPage()),

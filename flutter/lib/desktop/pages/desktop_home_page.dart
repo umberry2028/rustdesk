@@ -81,18 +81,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final isOutgoingOnly = bind.isOutgoingOnly();
     final children = <Widget>[
       if (!isOutgoingOnly) buildPresetPasswordWarning(),
-      if (bind.isCustomClient())
-        Align(
-          alignment: Alignment.center,
-          child: loadPowered(context),
-        ),
+      // LP Remote 简洁模式：去掉 "Powered by" 和重复说明，保留标识、状态卡、密码卡。
       Align(
         alignment: Alignment.center,
         child: loadLogo(),
       ),
       if (!isOutgoingOnly) buildUUStatusCard(context),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
       FutureBuilder<Widget>(
         future: Future.value(
@@ -190,39 +184,32 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       child: Consumer<ServerModel>(
         builder: (context, model, child) {
           final id = model.serverId.text;
+          final textColor =
+              Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
           return Container(
             margin:
-                const EdgeInsets.only(left: 14, right: 12, top: 8, bottom: 2),
+                const EdgeInsets.only(left: 14, right: 12, top: 6, bottom: 2),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF3B82FF), Color(0xFF2E6BFF)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF2E6BFF).withOpacity(0.28),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(12),
+              color: Theme.of(context).cardColor,
+              border: Border.all(
+                  color: const Color(0xFF3B82FF).withOpacity(0.22)),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       const Icon(Icons.desktop_windows_outlined,
-                          color: Colors.white, size: 17),
+                          color: Color(0xFF3B82FF), size: 16),
                       const SizedBox(width: 7),
-                      const Text(
+                      Text(
                         '本机设备',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
+                          color: textColor,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -243,30 +230,30 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
+                  const SizedBox(height: 9),
+                  const Text(
                     '设备代码',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.75),
-                      fontSize: 11,
+                      color: Colors.grey,
+                      fontSize: 10.5,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     id.isEmpty ? '------' : id,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 1.1,
+                      letterSpacing: 1.0,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '已就绪 · 在其他设备输入此代码即可连接本机',
+                  const SizedBox(height: 4),
+                  const Text(
+                    '在其他设备输入此代码即可连接本机',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 10.5,
+                      color: Colors.grey,
+                      fontSize: 10,
                     ),
                   ),
                 ],
@@ -711,6 +698,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       String? link,
       bool? closeButton,
       String? closeOption}) {
+    // LP Remote 深色简洁版：不再显示洋红色的“安装系统服务”提示卡。
+    if (bind.isCustomClient() && content == 'install_daemon_tip') {
+      return const SizedBox();
+    }
     if (bind.mainGetBuildinOption(key: kOptionHideHelpCards) == 'Y' &&
         content != 'install_daemon_tip') {
       return const SizedBox();

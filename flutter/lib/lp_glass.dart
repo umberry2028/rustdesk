@@ -26,7 +26,7 @@ class LpBrand {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: isDark(context)
-            ? const [Color(0xFF3B78FF), Color(0xFF5B6BFF)]
+            ? const [Color(0xFF4C8DFF), Color(0xFF2E6BFF)]
             : const [blue, indigo],
       );
 }
@@ -42,7 +42,7 @@ class LpGlassBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = LpBrand.isDark(context);
     return ColoredBox(
-      color: dark ? const Color(0xFF15181F) : const Color(0xFFF5F7FA),
+      color: dark ? const Color(0xFF0F141C) : const Color(0xFFF5F7FA),
       child: child,
     );
   }
@@ -75,7 +75,7 @@ class LpGlassPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = LpBrand.isDark(context);
     final surface = tint ??
-        (dark ? const Color(0xFF1E222B) : Colors.white);
+        (dark ? const Color(0xFF171D27) : Colors.white);
     final borderRadius = BorderRadius.circular(radius);
     return Container(
       margin: margin,
@@ -84,7 +84,7 @@ class LpGlassPanel extends StatelessWidget {
         borderRadius: borderRadius,
         border: Border.all(
           color: dark
-              ? Colors.white.withOpacity(0.06)
+              ? const Color(0xFF2A3444)
               : const Color(0xFFE8ECF2),
           width: 1,
         ),
@@ -92,7 +92,7 @@ class LpGlassPanel extends StatelessWidget {
             ? [
                 BoxShadow(
                   color: dark
-                      ? Colors.black.withOpacity(0.35)
+                      ? Colors.black.withOpacity(0.45)
                       : const Color(0xFF1B2A4A).withOpacity(0.06),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
@@ -117,12 +117,12 @@ BoxDecoration lpGlassDecoration(
   Color? color,
 }) {
   final dark = LpBrand.isDark(context);
-  final base = color ?? (dark ? const Color(0xFF1E222B) : Colors.white);
+  final base = color ?? (dark ? const Color(0xFF171D27) : Colors.white);
   return BoxDecoration(
     color: base,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(
-      color: dark ? Colors.white.withOpacity(0.06) : const Color(0xFFE8ECF2),
+      color: dark ? const Color(0xFF2A3444) : const Color(0xFFE8ECF2),
       width: 1,
     ),
     boxShadow: shadow
