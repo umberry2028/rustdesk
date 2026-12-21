@@ -120,7 +120,7 @@ customImageQualityWidget(
                     value: fpsValue.value,
                     min: kMinFps,
                     max: kMaxFps,
-                    divisions: ((kMaxFps - kMinFps) / 5).round(),
+                    divisions: (kMaxFps - kMinFps).round(),
                     onChanged: setFps == null
                         ? null
                         : (double value) async {
@@ -142,6 +142,60 @@ customImageQualityWidget(
                       style: const TextStyle(fontSize: 15),
                     ))
               ],
+            )),
+      if (showFps && setFps != null)
+        Obx(() => Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 8, right: 4),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final v in const <int>[60, 90, 120, 144, 165, 240])
+                    Builder(builder: (context) {
+                      final theme = Theme.of(context);
+                      final selected = fpsValue.value.round() == v;
+                      final bg = selected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface.withOpacity(0.07);
+                      final fg = selected
+                          ? theme.colorScheme.onPrimary
+                          : theme.colorScheme.onSurface.withOpacity(0.78);
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: () {
+                          fpsValue.value = v.toDouble();
+                          debouncerFps.value = v.toDouble();
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: selected
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurface
+                                      .withOpacity(0.14),
+                              width: 0.5,
+                            ),
+                          ),
+                          child: Text(
+                            '${v}Hz',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: fg,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                ],
+              ),
             )),
     ],
   );
