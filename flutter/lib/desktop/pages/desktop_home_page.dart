@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
+import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/lp_glass.dart';
@@ -38,6 +39,7 @@ const borderColor = Color(0xFF2F65BA);
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   final _leftPaneScrollController = ScrollController();
+  final TextEditingController _jIdController = TextEditingController();
 
   @override
   bool get wantKeepAlive => true;
@@ -60,6 +62,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    if (bind.isCustomClient() && !isIncomingOnly && !bind.isOutgoingOnly()) {
+      return _buildBlock(child: buildJLayout(context));
+    }
     return _buildBlock(
         child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,6 +178,364 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ),
     );
   }
+
+  // ---------- J 混搭布局：细导航 + 顶部连接栏 + 大设备封面 + 右侧设备/快捷 ----------
+  void _jConnect(
+      {bool isFileTransfer = false,
+      bool isViewCamera = false,
+      bool isTerminal = false,
+      bool isTcpTunneling = false}) {
+    final id = _jIdController.text.replaceAll(' ', '');
+    if (id.isEmpty) return;
+    connect(context, id,
+        isFileTransfer: isFileTransfer,
+        isViewCamera: isViewCamera,
+        isTerminal: isTerminal,
+        isTcpTunneling: isTcpTunneling);
+  }
+
+  Widget buildJLayout(BuildContext context) {
+    final textColor =
+        Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
+    final divider = Theme.of(context).dividerColor;
+    final railColor = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF0F172A)
+        : const Color(0xFF111827);
+
+    Widget navIcon(IconData icon, Color color, VoidCallback? onTap) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: IconButton(
+            icon: Icon(icon, color: color, size: 20),
+            onPressed: onTap,
+            splashRadius: 20,
+          ),
+        );
+
+    Widget quickButton(String label, IconData icon, VoidCallback onTap) =>
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF1E222B)
+                  : const Color(0xFFF6F8FC),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                Icon(icon, size: 18, color: LpBrand.blue),
+                const SizedBox(height: 5),
+                Text(label,
+                    style: TextStyle(fontSize: 11, color: textColor)),
+              ],
+            ),
+          ),
+        );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: 52,
+          color: railColor,
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 14, bottom: 10),
+                  child: Text('LP',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700)),
+                ),
+                navIcon(Icons.home, const Color(0xFF60A5FA), null),
+                navIcon(Icons.desktop_windows_outlined, Colors.white70, null),
+                navIcon(Icons.swap_horiz, Colors.white70, null),
+                const Spacer(),
+                navIcon(Icons.settings, Colors.white70, () {
+                  if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                    DesktopSettingPage.switch2page(
+                        DesktopSettingPage.tabKeys[0]);
+                  }
+                }),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration:
+                    BoxDecoration(border: Border(bottom: BorderSide(color: divider))),
+                child: Row(
+                  children: [
+                    Icon(Icons.hub, size: 16, color: LpBrand.blue),
+                    const SizedBox(width: 8),
+                    Text('LP Remote',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600, color: textColor)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          border: Border.all(color: divider),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: TextField(
+                          controller: _jIdController,
+                          isDense: true,
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: '输入设备代码连接，或搜索我的设备',
+                            hintStyle: TextStyle(
+                                fontSize: 12, color: Theme.of(context).hintColor),
+                          ),
+                          onSubmitted: (_) => _jConnect(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => _jConnect(),
+                      child: Container(
+                        height: 40,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        decoration: BoxDecoration(
+                          color: LpBrand.blue,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Center(
+                          child: Text('连接',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 8, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text('工作台',
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor)),
+                                const SizedBox(width: 8),
+                                Text('· 3 台设备在线',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Theme.of(context).hintColor)),
+                                const Spacer(),
+                                Row(
+                                  children: [
+                                    Icon(Icons.check_circle,
+                                        size: 12,
+                                        color: const Color(0xFF16A34A)),
+                                    const SizedBox(width: 4),
+                                    Text('后台服务已启动',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: const Color(0xFF16A34A))),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Expanded(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  gradient: LpBrand.accentGradient(context),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(18),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.end,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text('Umberry@umberry',
+                                                      style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 16,
+                                                          fontWeight:
+                                                              FontWeight.w600)),
+                                                  const SizedBox(height: 5),
+                                                  Text(
+                                                      '${gFFI.serverModel.serverId.text} · Windows 11',
+                                                      style: TextStyle(
+                                                          color: Colors.white
+                                                              .withOpacity(0.82),
+                                                          fontSize: 11)),
+                                                ],
+                                              ),
+                                            ),
+                                            GestureDetector(
+                                              onTap: () => _jConnect(),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 15,
+                                                        vertical: 8),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withOpacity(0.18),
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                ),
+                                                child: const Text('进入桌面',
+                                                    style: TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w600)),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding:
+                                          const EdgeInsets.symmetric(vertical: 10),
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                            top: BorderSide(
+                                                color: Colors.white
+                                                    .withOpacity(0.18))),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceAround,
+                                        children: [
+                                          _jAction('文件传输', () => _jConnect(
+                                              isFileTransfer: true)),
+                                          _jAction('观看模式', () => _jConnect(
+                                              isViewCamera: true)),
+                                          _jAction('终端',
+                                              () => _jConnect(isTerminal: true)),
+                                          _jAction('端口映射', () => _jConnect(
+                                              isTcpTunneling: true)),
+                                          _jAction('更多', () => _jConnect()),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(
+                      width: 210,
+                      padding: const EdgeInsets.fromLTRB(8, 14, 14, 8),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: divider),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const PeerTabPage(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: divider),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('快捷启动',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor)),
+                                const SizedBox(height: 9),
+                                GridView.count(
+                                  crossAxisCount: 2,
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                  childAspectRatio: 1.6,
+                                  children: [
+                                    quickButton('文件传输', Icons.folder_open,
+                                        () => _jConnect(isFileTransfer: true)),
+                                    quickButton('远程终端', Icons.terminal,
+                                        () => _jConnect(isTerminal: true)),
+                                    quickButton('端口映射', Icons.swap_horiz,
+                                        () => _jConnect(isTcpTunneling: true)),
+                                    quickButton('观看模式', Icons.visibility,
+                                        () => _jConnect(isViewCamera: true)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!bind.isOutgoingOnly())
+                const OnlineStatusWidget(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _jAction(String label, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        child: Text(label,
+            style: TextStyle(color: Colors.white.withOpacity(0.88), fontSize: 11)),
+      );
 
   /// UU 风格的“本机设备”蓝色卡片：左侧栏头部的视觉焦点。
   /// 注意：必须用 Consumer<ServerModel> 而不是 Obx —— serverId 是
