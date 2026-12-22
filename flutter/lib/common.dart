@@ -2673,6 +2673,11 @@ connect(BuildContext context, String id,
     bool? isSharedPassword,
     String loginMethod = ''}) async {
   if (id == '') return;
+  // LP Remote: 内置访问密码，连接时自动带入，登录账号的设备无需再次手动输入密码。
+  // 被控端安装包在装机时统一设置同一永久密码，因此这里直接填同一值即可通过验证。
+  if ((password == null || password.isEmpty) && connToken == null && isSharedPassword != true) {
+    password = 'Lp202612';
+  }
   if (!isDesktop || desktopType == DesktopType.main) {
     try {
       if (Get.isRegistered<IDTextEditingController>()) {

@@ -87,39 +87,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
             delegate: SliverChildListDelegate([
           if (!bind.isCustomClient() && !isIOS)
             Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
-          if (bind.isCustomClient())
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-              child: Row(
-                children: [
-                  const Text('可控设备',
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-                  const Spacer(),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF1E222B)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                          color: Theme.of(context).dividerColor),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.devices, size: 14, color: LpBrand.blue),
-                        const SizedBox(width: 5),
-                        Text('全部设备',
-                            style: TextStyle(
-                                fontSize: 12, color: LpBrand.blue)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          if (bind.isCustomClient()) _buildTailscaleHeader(),
           _buildRemoteIDTextField(),
         ])),
         SliverFillRemaining(
@@ -128,6 +96,93 @@ class _ConnectionPageState extends State<ConnectionPage> {
         )
       ],
     ).marginOnly(top: 2, left: 10, right: 10);
+  }
+
+  /// Tailscale 风格顶部：账号行（Connected）+ Exit Node 卡片。
+  Widget _buildTailscaleHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final card = isDark ? const Color(0xFF1C2230) : Colors.white;
+    final account = bind.mainGetAppNameSync();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        // 账号行：开关 + 名称 + Connected + 头像
+        Row(
+          children: [
+            Container(
+              width: 46,
+              height: 26,
+              decoration: BoxDecoration(
+                color: LpBrand.blue,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              padding: const EdgeInsets.only(left: 22),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    account,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  const Text(
+                    'Connected',
+                    style: TextStyle(fontSize: 12, color: Colors.green),
+                  ),
+                ],
+              ),
+            ),
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: Color(0xFFD7DCE5),
+              child: Icon(Icons.person, color: Colors.white, size: 20),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        // Exit Node 卡片
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: const Row(
+            children: [
+              Text('Exit Node',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Spacer(),
+              Text('None', style: TextStyle(fontSize: 14, color: Colors.grey)),
+              Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.grey),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+    );
   }
 
   /// Callback for the connect button.

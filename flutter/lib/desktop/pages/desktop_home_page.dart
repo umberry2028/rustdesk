@@ -195,6 +195,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildJLayout(BuildContext context) {
+    // LP Remote 极简模式：Tailscale 风格，去掉所有装饰按钮与假数字。
+    // 左侧仅保留标识与设置（真实功能），主区为搜索连接栏 + 设备列表。
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
     final divider = Theme.of(context).dividerColor;
@@ -202,42 +204,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ? const Color(0xFF0F172A)
         : const Color(0xFF111827);
 
-    Widget navIcon(IconData icon, Color color, VoidCallback? onTap) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: IconButton(
-            icon: Icon(icon, color: color, size: 20),
-            onPressed: onTap,
-            splashRadius: 20,
-          ),
-        );
-
-    Widget quickButton(String label, IconData icon, VoidCallback onTap) =>
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF1E222B)
-                  : const Color(0xFFF6F8FC),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              children: [
-                Icon(icon, size: 18, color: LpBrand.blue),
-                const SizedBox(height: 5),
-                Text(label,
-                    style: TextStyle(fontSize: 11, color: textColor)),
-              ],
-            ),
-          ),
-        );
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 左侧细栏：仅 Logo + 设置
         Container(
           width: 52,
           color: railColor,
@@ -245,47 +215,55 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(top: 14, bottom: 10),
-                  child: Text('LP',
+                  padding: const EdgeInsets.only(top: 16, bottom: 12),
+                  child: const Text('LP',
                       style: TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700)),
                 ),
-                navIcon(Icons.home, const Color(0xFF60A5FA), null),
-                navIcon(Icons.desktop_windows_outlined, Colors.white70, null),
-                navIcon(Icons.swap_horiz, Colors.white70, null),
                 const Spacer(),
-                navIcon(Icons.settings, Colors.white70, () {
-                  if (DesktopSettingPage.tabKeys.isNotEmpty) {
-                    DesktopSettingPage.switch2page(
-                        DesktopSettingPage.tabKeys[0]);
-                  }
-                }),
+                IconButton(
+                  icon: const Icon(Icons.settings,
+                      color: Colors.white70, size: 20),
+                  onPressed: () {
+                    if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                      DesktopSettingPage.switch2page(
+                          DesktopSettingPage.tabKeys[0]);
+                    }
+                  },
+                  splashRadius: 20,
+                ),
               ],
             ),
           ),
         ),
+        // 主区
         Expanded(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 顶部标题栏
               Container(
-                height: 46,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration:
-                    BoxDecoration(border: Border(bottom: BorderSide(color: divider))),
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: divider))),
                 child: Row(
                   children: [
-                    Icon(Icons.hub, size: 16, color: LpBrand.blue),
-                    const SizedBox(width: 8),
-                    Text('LP Remote',
+                    Icon(Icons.hub, size: 18, color: LpBrand.blue),
+                    const SizedBox(width: 10),
+                    Text('设备',
                         style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600, color: textColor)),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: textColor)),
                   ],
                 ),
               ),
+              // 搜索 / 连接栏
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -302,7 +280,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           decoration: InputDecoration(
                             isDense: true,
                             border: InputBorder.none,
-                            hintText: '输入设备代码连接，或搜索我的设备',
+                            hintText: '输入设备代码连接',
                             hintStyle: TextStyle(
                                 fontSize: 12, color: Theme.of(context).hintColor),
                           ),
@@ -315,16 +293,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                       onTap: () => _jConnect(),
                       child: Container(
                         height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
                         decoration: BoxDecoration(
                           color: LpBrand.blue,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Center(
+                        child: const Center(
                           child: Text('连接',
                               style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600)),
                         ),
                       ),
@@ -332,198 +310,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   ],
                 ),
               ),
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 14, 8, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text('工作台',
-                                    style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: textColor)),
-                                const SizedBox(width: 8),
-                                Text('· 3 台设备在线',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: Theme.of(context).hintColor)),
-                                const Spacer(),
-                                Row(
-                                  children: [
-                                    Icon(Icons.check_circle,
-                                        size: 12,
-                                        color: const Color(0xFF16A34A)),
-                                    const SizedBox(width: 4),
-                                    Text('后台服务已启动',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            color: const Color(0xFF16A34A))),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  gradient: LpBrand.accentGradient(context),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(18),
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.end,
-                                          children: [
-                                            Expanded(
-                                              child: Column(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.end,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text('Umberry@umberry',
-                                                      style: const TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 16,
-                                                          fontWeight:
-                                                              FontWeight.w600)),
-                                                  const SizedBox(height: 5),
-                                                  Text(
-                                                      '${gFFI.serverModel.serverId.text} · Windows 11',
-                                                      style: TextStyle(
-                                                          color: Colors.white
-                                                              .withOpacity(0.82),
-                                                          fontSize: 11)),
-                                                ],
-                                              ),
-                                            ),
-                                            GestureDetector(
-                                              onTap: () => _jConnect(),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 15,
-                                                        vertical: 8),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withOpacity(0.18),
-                                                  borderRadius:
-                                                      BorderRadius.circular(20),
-                                                ),
-                                                child: const Text('进入桌面',
-                                                    style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w600)),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding:
-                                          const EdgeInsets.symmetric(vertical: 10),
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                            top: BorderSide(
-                                                color: Colors.white
-                                                    .withOpacity(0.18))),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceAround,
-                                        children: [
-                                          _jAction('文件传输', () => _jConnect(
-                                              isFileTransfer: true)),
-                                          _jAction('观看模式', () => _jConnect(
-                                              isViewCamera: true)),
-                                          _jAction('终端',
-                                              () => _jConnect(isTerminal: true)),
-                                          _jAction('端口映射', () => _jConnect(
-                                              isTcpTunneling: true)),
-                                          _jAction('更多', () => _jConnect()),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 210,
-                      padding: const EdgeInsets.fromLTRB(8, 14, 14, 8),
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(color: divider),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const PeerTabPage(),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: divider),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('快捷启动',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: textColor)),
-                                const SizedBox(height: 9),
-                                GridView.count(
-                                  crossAxisCount: 2,
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  mainAxisSpacing: 8,
-                                  crossAxisSpacing: 8,
-                                  childAspectRatio: 1.6,
-                                  children: [
-                                    quickButton('文件传输', Icons.folder_open,
-                                        () => _jConnect(isFileTransfer: true)),
-                                    quickButton('远程终端', Icons.terminal,
-                                        () => _jConnect(isTerminal: true)),
-                                    quickButton('端口映射', Icons.swap_horiz,
-                                        () => _jConnect(isTcpTunneling: true)),
-                                    quickButton('观看模式', Icons.visibility,
-                                        () => _jConnect(isViewCamera: true)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              // 设备列表（复用现成组件，带在线状态）
+              const Expanded(
+                child: PeerTabPage(),
               ),
-              if (!bind.isOutgoingOnly())
-                const OnlineStatusWidget(),
             ],
           ),
         ),
