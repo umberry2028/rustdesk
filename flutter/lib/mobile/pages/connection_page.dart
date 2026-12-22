@@ -106,6 +106,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     return Column(
       children: [
         _buildLpAccountCard(),
+        if (isAndroid && !bind.isOutgoingOnly()) _buildLpControllableCard(),
         Expanded(
           child: Obx(() {
             if (gFFI.userModel.isLogin) {
@@ -209,6 +210,69 @@ class _ConnectionPageState extends State<ConnectionPage> {
         ),
       );
     });
+  }
+
+  /// LP Remote：本机允许被控。开启后手机启动屏幕共享服务并向服务器登记，
+  /// 电脑端设备列表里就能看到这台手机。
+  Widget _buildLpControllableCard() {
+    final textColor =
+        Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
+    return ListenableBuilder(
+      listenable: gFFI.serverModel,
+      builder: (context, _) {
+        final on = gFFI.serverModel.mediaOk;
+        final id = gFFI.serverModel.serverId.id;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: lpGlassDecoration(context, radius: 18, shadow: true),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: (on ? LpBrand.blue : MyTheme.darkGray)
+                      .withOpacity(0.12),
+                ),
+                child: Icon(Icons.screen_share_outlined,
+                    color: on ? LpBrand.blue : MyTheme.darkGray, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('允许被控',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: textColor)),
+                    const SizedBox(height: 2),
+                    Text(
+                      on
+                          ? '本机 ID $id · 已登记为设备，电脑端可看到并连接'
+                          : '开启后本机可作为设备被电脑控制，并显示在设备列表',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, color: MyTheme.darkGray),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: on,
+                activeColor: LpBrand.blue,
+                onChanged: (_) => gFFI.serverModel.toggleService(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   /// Callback for the connect button.
