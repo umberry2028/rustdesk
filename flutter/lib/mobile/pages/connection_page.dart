@@ -13,6 +13,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
 import '../../common/widgets/login.dart';
+import '../../common/widgets/lp_device_list.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../consts.dart';
@@ -101,85 +102,63 @@ class _ConnectionPageState extends State<ConnectionPage> {
     ).marginOnly(top: 2, left: 10, right: 10);
   }
 
-  /// LP Remote 首页：顶部账号卡片 + 登录后直接展示名下设备（点一下即连）。
+  /// LP Remote 首页：账号行 + 允许被控行 + 名下设备列表（点一下即连）。
   Widget _buildLpHome() {
     return Column(
       children: [
-        _buildLpAccountCard(),
-        if (isAndroid && !bind.isOutgoingOnly()) _buildLpControllableCard(),
+        _buildLpAccountRow(),
+        if (isAndroid && !bind.isOutgoingOnly()) _buildLpControllableRow(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '我的设备',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: MyTheme.darkGray,
+                  letterSpacing: 0.5),
+            ),
+          ),
+        ),
         Expanded(
-          child: Obx(() {
-            if (gFFI.userModel.isLogin) {
-              return PeerTabPage();
-            }
-            return SingleChildScrollView(
-              child: Column(
-                children: [
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '未登录时，也可以输入设备 ID 直接连接',
-                      style: TextStyle(fontSize: 12, color: MyTheme.darkGray),
-                    ),
-                  ),
-                  _buildRemoteIDTextField(),
-                ],
-              ),
-            );
-          }),
+          child: RefreshIndicator(
+            onRefresh: () async {
+              if (gFFI.userModel.isLogin) {
+                await gFFI.groupModel.pull(force: true);
+              }
+            },
+            child: const LpDeviceList(
+              padding: EdgeInsets.only(top: 0, bottom: 96),
+            ),
+          ),
         ),
       ],
-    ).marginOnly(top: 2, left: 10, right: 10);
+    );
   }
 
-  Widget _buildLpAccountCard() {
+  Widget _buildLpAccountRow() {
     return Obx(() {
       final loggedIn = gFFI.userModel.isLogin;
       final textColor =
           Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
-      return Container(
-        margin: const EdgeInsets.only(top: 8, bottom: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: lpGlassDecoration(context, radius: 18, shadow: true),
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 6, 2),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: LpBrand.blue.withOpacity(0.12),
-              ),
-              child: const Icon(Icons.person_outline,
-                  color: LpBrand.blue, size: 22),
-            ),
-            const SizedBox(width: 12),
+            Icon(Icons.person_outline,
+                size: 18, color: loggedIn ? LpBrand.blue : MyTheme.darkGray),
+            const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    loggedIn
-                        ? gFFI.userModel.displayNameOrUserName
-                        : '登录 LP 账号',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: textColor),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    loggedIn ? '名下设备已同步，点击设备即可连接' : '登录后查看名下所有设备，点一下直接连',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        const TextStyle(fontSize: 12, color: MyTheme.darkGray),
-                  ),
-                ],
+              child: Text(
+                loggedIn ? gFFI.userModel.displayNameOrUserName : '未登录',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: loggedIn ? textColor : MyTheme.darkGray),
               ),
             ),
             if (loggedIn)
@@ -188,23 +167,14 @@ class _ConnectionPageState extends State<ConnectionPage> {
                   await gFFI.userModel.logOut();
                 },
                 style: TextButton.styleFrom(foregroundColor: MyTheme.darkGray),
-                child: const Text('退出'),
+                child: const Text('退出', style: TextStyle(fontSize: 13)),
               )
             else
-              ElevatedButton(
+              TextButton(
                 onPressed: () async {
                   await loginDialog();
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: LpBrand.blue,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20)),
-                ),
-                child: const Text('登录'),
+                child: const Text('登录账号', style: TextStyle(fontSize: 13)),
               ),
           ],
         ),
@@ -214,7 +184,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
 
   /// LP Remote：本机允许被控。开启后手机启动屏幕共享服务并向服务器登记，
   /// 电脑端设备列表里就能看到这台手机。
-  Widget _buildLpControllableCard() {
+  Widget _buildLpControllableRow() {
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
     return ListenableBuilder(
@@ -222,24 +192,13 @@ class _ConnectionPageState extends State<ConnectionPage> {
       builder: (context, _) {
         final on = gFFI.serverModel.mediaOk;
         final id = gFFI.serverModel.serverId.text.replaceAll(' ', '');
-        return Container(
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: lpGlassDecoration(context, radius: 18, shadow: true),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 6, 2),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: (on ? LpBrand.blue : MyTheme.darkGray)
-                      .withOpacity(0.12),
-                ),
-                child: Icon(Icons.screen_share_outlined,
-                    color: on ? LpBrand.blue : MyTheme.darkGray, size: 20),
-              ),
-              const SizedBox(width: 12),
+              Icon(Icons.screen_share_outlined,
+                  size: 18, color: on ? LpBrand.blue : MyTheme.darkGray),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,18 +206,16 @@ class _ConnectionPageState extends State<ConnectionPage> {
                   children: [
                     Text('允许被控',
                         style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
                             color: textColor)),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
-                      on
-                          ? '本机 ID $id · 已登记为设备，电脑端可看到并连接'
-                          : '开启后本机可作为设备被电脑控制，并显示在设备列表',
-                      maxLines: 2,
+                      on ? '本机 ID $id · 已登记为设备' : '开启后可被电脑连接',
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, color: MyTheme.darkGray),
+                      style:
+                          const TextStyle(fontSize: 12, color: MyTheme.darkGray),
                     ),
                   ],
                 ),

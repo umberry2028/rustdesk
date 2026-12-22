@@ -9,6 +9,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
+import 'package:flutter_hbb/common/widgets/lp_device_list.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
@@ -197,168 +198,96 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildJLayout(BuildContext context) {
-    // LP Remote 极简模式：Tailscale 风格，去掉所有装饰按钮与假数字。
-    // 左侧仅保留标识与设置（真实功能），主区为搜索连接栏 + 设备列表。
+    // LP Remote 极简首页：顶栏（标题 + 账号 + 刷新 + 设置）+ 设备列表。
+    // 去掉了左侧深色栏、设备代码输入框、装饰图标等所有多余元素。
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
-    final divider = Theme.of(context).dividerColor;
-    final railColor = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF0F172A)
-        : const Color(0xFF111827);
-
-    return Row(
+    final subColor =
+        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6) ??
+            Colors.grey;
+    final divider = Theme.of(context).dividerColor.withOpacity(0.6);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 左侧细栏：仅 Logo + 设置
         Container(
-          width: 52,
-          color: railColor,
-          child: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 16, bottom: 12),
-                  child: const Text('LP',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700)),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.settings,
-                      color: Colors.white70, size: 20),
-                  onPressed: () {
-                    if (DesktopSettingPage.tabKeys.isNotEmpty) {
-                      DesktopSettingPage.switch2page(
-                          DesktopSettingPage.tabKeys[0]);
-                    }
-                  },
-                  splashRadius: 20,
-                ),
-              ],
-            ),
+          height: 52,
+          padding: const EdgeInsets.only(left: 20, right: 8),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: divider, width: 1)),
+          ),
+          child: Row(
+            children: [
+              Text('设备',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: textColor)),
+              const Spacer(),
+              Obx(() {
+                if (!gFFI.userModel.isLogin) {
+                  return TextButton(
+                    onPressed: () => loginDialog(),
+                    child:
+                        const Text('登录账号', style: TextStyle(fontSize: 13)),
+                  );
+                }
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.person_outline, size: 16, color: subColor),
+                    const SizedBox(width: 4),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: Text(
+                        gFFI.userModel.displayNameOrUserName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: textColor),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await gFFI.userModel.logOut();
+                      },
+                      child: const Text('退出', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                );
+              }),
+              IconButton(
+                tooltip: '刷新',
+                icon: Icon(Icons.refresh, size: 19, color: subColor),
+                splashRadius: 18,
+                onPressed: () {
+                  if (gFFI.userModel.isLogin) {
+                    gFFI.groupModel.pull(force: true);
+                  }
+                },
+              ),
+              IconButton(
+                tooltip: '设置',
+                icon: Icon(Icons.settings_outlined, size: 19, color: subColor),
+                splashRadius: 18,
+                onPressed: () {
+                  if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                    DesktopSettingPage.switch2page(
+                        DesktopSettingPage.tabKeys[0]);
+                  }
+                },
+              ),
+              const SizedBox(width: 4),
+            ],
           ),
         ),
-        // 主区
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 顶部标题栏
-              Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: divider))),
-                child: Row(
-                  children: [
-                    Icon(Icons.hub, size: 18, color: LpBrand.blue),
-                    const SizedBox(width: 10),
-                    Text('设备',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: textColor)),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: '刷新设备',
-                      icon: const Icon(Icons.refresh, size: 18),
-                      splashRadius: 18,
-                      onPressed: () {
-                        if (gFFI.userModel.isLogin) {
-                          gFFI.groupModel.pull(force: true);
-                        }
-                      },
-                    ),
-                    Obx(() {
-                      if (!gFFI.userModel.isLogin) {
-                        return TextButton.icon(
-                          onPressed: () => loginDialog(),
-                          icon: const Icon(Icons.person_outline, size: 16),
-                          label: const Text('登录账号',
-                              style: TextStyle(fontSize: 13)),
-                        );
-                      }
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.person,
-                              size: 16, color: LpBrand.blue),
-                          const SizedBox(width: 6),
-                          Text(gFFI.userModel.displayNameOrUserName,
-                              style:
-                                  TextStyle(fontSize: 13, color: textColor)),
-                          TextButton(
-                            onPressed: () async {
-                              await gFFI.userModel.logOut();
-                            },
-                            child: const Text('退出',
-                                style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                      );
-                    }),
-                  ],
-                ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: LpDeviceList(padding: EdgeInsets.symmetric(vertical: 8)),
               ),
-              // 登录后像手机端一样只展示设备列表；未登录时保留设备代码输入。
-              Obx(() {
-                if (gFFI.userModel.isLogin) return const SizedBox.shrink();
-                return Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          border: Border.all(color: divider),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: TextField(
-                          controller: _jIdController,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            border: InputBorder.none,
-                            hintText: '输入设备代码连接',
-                            hintStyle: TextStyle(
-                                fontSize: 12, color: Theme.of(context).hintColor),
-                          ),
-                          onSubmitted: (_) => _jConnect(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () => _jConnect(),
-                      child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        decoration: BoxDecoration(
-                          color: LpBrand.blue,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Center(
-                          child: Text('连接',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-              }),
-              // 设备列表（复用现成组件，带在线状态）
-              const Expanded(
-                child: PeerTabPage(),
-              ),
-            ],
+            ),
           ),
         ),
       ],

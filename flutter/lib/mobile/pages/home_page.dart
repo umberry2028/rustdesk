@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/lp_glass.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
@@ -98,57 +96,51 @@ class HomePageState extends State<HomePage> {
             scrolledUnderElevation: 0,
             surfaceTintColor: Colors.transparent,
             title: bind.isCustomClient()
-                ? const Text('我的设备',
+                ? const Text('设备',
                     style: TextStyle(fontWeight: FontWeight.w600))
                 : appTitle(),
             actions: _pages.elementAt(_selectedIndex).appBarActions,
           ),
           bottomNavigationBar: Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(30),
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0x99161B30)
-                    : const Color(0x99FFFFFF),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(30),
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                  child: BottomNavigationBar(
-                    key: navigationBarKey,
-                    backgroundColor: Colors.transparent,
-                    elevation: 0,
-                    items: _pages
-                        .map((page) => BottomNavigationBarItem(
-                            icon: page.icon, label: page.title))
-                        .toList(),
-                    currentIndex: _selectedIndex,
-                    type: BottomNavigationBarType.fixed,
-                    selectedItemColor: MyTheme.accent,
-                    unselectedItemColor: MyTheme.darkGray,
-                    onTap: (index) => setState(() {
-                      // close chat overlay when go chat page
-                      if (_selectedIndex != index) {
-                        _selectedIndex = index;
-                        if (isChatPageCurrentTab) {
-                          gFFI.chatModel.hideChatIconOverlay();
-                          gFFI.chatModel.hideChatWindowOverlay();
-                          gFFI.chatModel.mobileClearClientUnread(
-                              gFFI.chatModel.currentKey.connId);
-                        }
-                      }
-                    }),
-                  ),
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF121821)
+                  : Colors.white,
+              border: Border(
+                top: BorderSide(
+                  color: Theme.of(context).dividerColor.withOpacity(0.5),
+                  width: 1,
                 ),
-              )),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: BottomNavigationBar(
+                key: navigationBarKey,
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                items: _pages
+                    .map((page) => BottomNavigationBarItem(
+                        icon: page.icon, label: page.title))
+                    .toList(),
+                currentIndex: _selectedIndex,
+                type: BottomNavigationBarType.fixed,
+                selectedItemColor: MyTheme.accent,
+                unselectedItemColor: MyTheme.darkGray,
+                onTap: (index) => setState(() {
+                  if (_selectedIndex != index) {
+                    _selectedIndex = index;
+                    if (isChatPageCurrentTab) {
+                      gFFI.chatModel.hideChatIconOverlay();
+                      gFFI.chatModel.hideChatWindowOverlay();
+                      gFFI.chatModel.mobileClearClientUnread(
+                          gFFI.chatModel.currentKey.connId);
+                    }
+                  }
+                }),
+              ),
+            ),
+          ),
           body: _pages.elementAt(_selectedIndex),
         )));
   }
