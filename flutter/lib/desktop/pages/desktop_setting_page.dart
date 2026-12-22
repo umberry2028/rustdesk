@@ -274,33 +274,162 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
-      body: _buildBlock(
-        children: <Widget>[
-          SizedBox(
-            width: _kTabWidth,
-            child: Column(
-              children: [
-                _header(context),
-                Flexible(child: _listView(tabs: _settingTabs())),
-              ],
-            ),
-          ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: PageView(
-                controller: controller,
-                physics: NeverScrollableScrollPhysics(),
-                children: _children(),
+    // LP Remote 极简设置页：Tailscale 风格，单张卡片、只保留真实可用项。
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark ? const Color(0xFF0F141C) : const Color(0xFFF5F7FA);
+    final surface = dark ? const Color(0xFF171D27) : Colors.white;
+    final line =
+        dark ? const Color(0xFF2A3444) : const Color(0xFFE8ECF2);
+    final textColor =
+        Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
+    final subColor = textColor.withOpacity(0.5);
+    final accent = MyTheme.accent;
+
+    Widget tile({
+      required String title,
+      String? subtitle,
+      Widget? trailing,
+      VoidCallback? onTap,
+    }) {
+      return InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: TextStyle(fontSize: 14, color: textColor)),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(subtitle,
+                          style: TextStyle(fontSize: 12, color: subColor)),
+                    ],
+                  ],
+                ),
               ),
-            ),
-          )
-        ],
+              if (trailing != null) trailing,
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: FutureBuilder<Map<String, String>>(
+        future: () async => {
+          'id': await bind.mainGetMyId(),
+          'version': await bind.mainGetVersion(),
+        }(),
+        builder: (context, snap) {
+          final id = snap.data?['id'] ?? '';
+          final version = snap.data?['version'] ?? '';
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: line))),
+                child: Row(
+                  children: [
+                    Icon(Icons.tune, size: 18, color: accent),
+                    const SizedBox(width: 10),
+                    Text('设置',
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: textColor)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            color: surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: line),
+                          ),
+                          child: Column(
+                            children: [
+                              tile(
+                                title: '设备 ID',
+                                subtitle: id.isEmpty ? '获取中…' : null,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(id,
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            color: textColor.withOpacity(0.8))),
+                                    if (id.isNotEmpty)
+                                      IconButton(
+                                        icon: Icon(Icons.copy,
+                                            size: 16, color: accent),
+                                        tooltip: '复制',
+                                        onPressed: () {
+                                          Clipboard.setData(
+                                              ClipboardData(text: id));
+                                          showToast('已复制');
+                                        },
+                                        splashRadius: 18,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Divider(height: 1, color: line),
+                              tile(
+                                title: '访问密码',
+                                subtitle: '已设置永久密码，手机连接自动使用',
+                                trailing: TextButton(
+                                  onPressed: () => setPasswordDialog(),
+                                  child: Text('修改',
+                                      style: TextStyle(
+                                          color: accent, fontSize: 13)),
+                                ),
+                              ),
+                              Divider(height: 1, color: line),
+                              tile(
+                                title: '服务器',
+                                subtitle: '已内置，自动连接',
+                                trailing: Text('rd.vectinfo.cn',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: textColor.withOpacity(0.7))),
+                              ),
+                              Divider(height: 1, color: line),
+                              tile(
+                                title: '关于',
+                                trailing: Text('LP Remote $version',
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: textColor.withOpacity(0.7))),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
