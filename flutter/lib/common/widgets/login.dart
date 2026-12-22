@@ -756,7 +756,10 @@ Future<bool?> _openLoginDialog() async {
     }
   }
 
-  Future.delayed(Duration.zero, fetchLoginOptions);
+  // LP Remote：精简登录，只保留账号密码登录，不请求/展示第三方 OIDC 登录
+  if (!bind.isCustomClient()) {
+    Future.delayed(Duration.zero, fetchLoginOptions);
+  }
 
   final res = await gFFI.dialogManager.show<bool>((setState, close, context) {
     username.addListener(() {
@@ -863,6 +866,9 @@ Future<bool?> _openLoginDialog() async {
     }
 
     thirdAuthWidget() => Obx(() {
+          if (bind.isCustomClient()) {
+            return Offstage();
+          }
           final error = loginOptionsError.value;
           final inProgress = loginOptionsInProgress.value;
           if (error != null) {

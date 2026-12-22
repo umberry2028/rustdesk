@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
+import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
@@ -258,6 +259,45 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             color: textColor)),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: '刷新设备',
+                      icon: const Icon(Icons.refresh, size: 18),
+                      splashRadius: 18,
+                      onPressed: () {
+                        if (gFFI.userModel.isLogin) {
+                          gFFI.groupModel.pull(force: true);
+                        }
+                      },
+                    ),
+                    Obx(() {
+                      if (!gFFI.userModel.isLogin) {
+                        return TextButton.icon(
+                          onPressed: () => loginDialog(),
+                          icon: const Icon(Icons.person_outline, size: 16),
+                          label: const Text('登录账号',
+                              style: TextStyle(fontSize: 13)),
+                        );
+                      }
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.person,
+                              size: 16, color: LpBrand.blue),
+                          const SizedBox(width: 6),
+                          Text(gFFI.userModel.displayNameOrUserName,
+                              style:
+                                  TextStyle(fontSize: 13, color: textColor)),
+                          TextButton(
+                            onPressed: () async {
+                              await gFFI.userModel.logOut();
+                            },
+                            child: const Text('退出',
+                                style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ),
               ),

@@ -52,7 +52,19 @@ class HomePageState extends State<HomePage> {
     _pages.clear();
     if (!bind.isIncomingOnly()) {
       _pages.add(ConnectionPage(
-        appBarActions: [],
+        appBarActions: bind.isCustomClient()
+            ? [
+                IconButton(
+                  tooltip: '刷新设备',
+                  icon: const Icon(Icons.refresh),
+                  onPressed: () {
+                    if (gFFI.userModel.isLogin) {
+                      gFFI.groupModel.pull(force: true);
+                    }
+                  },
+                ),
+              ]
+            : [],
       ));
     }
     // LP Remote 极简模式：去掉聊天消息与共享屏幕，底部只留「连接」和「设置」
@@ -86,7 +98,7 @@ class HomePageState extends State<HomePage> {
             scrolledUnderElevation: 0,
             surfaceTintColor: Colors.transparent,
             title: bind.isCustomClient()
-                ? const Text('可控设备',
+                ? const Text('我的设备',
                     style: TextStyle(fontWeight: FontWeight.w600))
                 : appTitle(),
             actions: _pages.elementAt(_selectedIndex).appBarActions,

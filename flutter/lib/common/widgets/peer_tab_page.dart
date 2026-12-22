@@ -4,6 +4,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/address_book.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
+import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/common/widgets/my_group.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/common/widgets/peer_card.dart';
@@ -74,6 +75,19 @@ class _PeerTabPageState extends State<PeerTabPage>
 
   _PeerTabPageState() {
     _loadLocalOptions();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (bind.isCustomClient()) {
+      // LP Remote：只展示账号名下的设备，清掉可能残留的筛选条件并拉取
+      gFFI.groupModel.searchAccessibleItemNameText.value = '';
+      gFFI.groupModel.selectedAccessibleItemName.value = '';
+      if (gFFI.userModel.isLogin) {
+        gFFI.groupModel.pull(force: true);
+      }
+    }
   }
 
   void _loadLocalOptions() {
@@ -189,6 +203,12 @@ class _PeerTabPageState extends State<PeerTabPage>
   }
 
   Widget _createPeersView() {
+    if (bind.isCustomClient()) {
+      // LP Remote：登录后直接显示账号名下所有设备，点一下即可连接
+      return Expanded(
+          child: _LpDeviceList(menuPadding: _menuPadding()).marginSymmetric(
+              vertical: (isDesktop || isWebDesktop) ? 12.0 : 6.0));
+    }
     final model = Provider.of<PeerTabModel>(context);
     Widget child;
     if (model.visibleEnabledOrderedIndexs.isEmpty) {
@@ -1065,5 +1085,86 @@ class PullDownMenuEntryImpl extends StatelessWidget
   @override
   Widget build(BuildContext context) {
     return child;
+  }
+}
+
+/// LP Remote：登录后展示账号名下所有设备（服务端设备管理里的 peers）。
+/// 数据来自 `gFFI.groupModel.peers`，设备登录同一账号后会自动出现在这里。
+class _LpDeviceList extends StatelessWidget {
+  final EdgeInsets? menuPadding;
+  const _LpDeviceList({Key? key, this.menuPadding}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      if (!gFFI.userModel.isLogin) {
+        // 桌面端未登录时的占位提示（移动端未登录会显示输入框，不会走到这里）
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.devices_other, size: 40, color: MyTheme.darkGray),
+              const SizedBox(height: 10),
+              const Text('登录后查看名下所有设备，点一下即可连接'),
+              const SizedBox(height: 10),
+              ElevatedButton(
+                onPressed: () => loginDialog(),
+                child: const Text('登录账号'),
+              ),
+            ],
+          ),
+        );
+      }
+      if (gFFI.userModel.networkError.isNotEmpty) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off, size: 36, color: MyTheme.darkGray),
+              const SizedBox(height: 10),
+              const Text('网络异常，请检查网络后重试'),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => gFFI.userModel.refreshCurrentUser(),
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+        );
+      }
+      if (gFFI.groupModel.peers.isEmpty) {
+        if (gFFI.groupModel.groupLoading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.devices_other,
+                    size: 40, color: MyTheme.darkGray),
+                const SizedBox(height: 10),
+                const Text('还没有设备',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text(
+                  '在要被控制的电脑上安装 LP Remote 并登录同一个账号，\n设备会自动出现在这里。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: MyTheme.darkGray),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: () => gFFI.groupModel.pull(force: true),
+                  child: const Text('刷新'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      return MyGroupPeerView(menuPadding: menuPadding);
+    });
   }
 }

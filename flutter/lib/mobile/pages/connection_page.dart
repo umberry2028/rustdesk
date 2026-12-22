@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
+import '../../common/widgets/login.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../consts.dart';
@@ -81,6 +82,9 @@ class _ConnectionPageState extends State<ConnectionPage> {
   @override
   Widget build(BuildContext context) {
     Provider.of<FfiModel>(context);
+    if (bind.isCustomClient()) {
+      return _buildLpHome();
+    }
     return CustomScrollView(
       slivers: [
         SliverList(
@@ -95,6 +99,116 @@ class _ConnectionPageState extends State<ConnectionPage> {
         )
       ],
     ).marginOnly(top: 2, left: 10, right: 10);
+  }
+
+  /// LP Remote 首页：顶部账号卡片 + 登录后直接展示名下设备（点一下即连）。
+  Widget _buildLpHome() {
+    return Column(
+      children: [
+        _buildLpAccountCard(),
+        Expanded(
+          child: Obx(() {
+            if (gFFI.userModel.isLogin) {
+              return PeerTabPage();
+            }
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '未登录时，也可以输入设备 ID 直接连接',
+                      style: TextStyle(fontSize: 12, color: MyTheme.darkGray),
+                    ),
+                  ),
+                  _buildRemoteIDTextField(),
+                ],
+              ),
+            );
+          }),
+        ),
+      ],
+    ).marginOnly(top: 2, left: 10, right: 10);
+  }
+
+  Widget _buildLpAccountCard() {
+    return Obx(() {
+      final loggedIn = gFFI.userModel.isLogin;
+      final textColor =
+          Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
+      return Container(
+        margin: const EdgeInsets.only(top: 8, bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: lpGlassDecoration(context, radius: 18, shadow: true),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: LpBrand.blue.withOpacity(0.12),
+              ),
+              child: const Icon(Icons.person_outline,
+                  color: LpBrand.blue, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    loggedIn
+                        ? gFFI.userModel.displayNameOrUserName
+                        : '登录 LP 账号',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: textColor),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    loggedIn ? '名下设备已同步，点击设备即可连接' : '登录后查看名下所有设备，点一下直接连',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        const TextStyle(fontSize: 12, color: MyTheme.darkGray),
+                  ),
+                ],
+              ),
+            ),
+            if (loggedIn)
+              TextButton(
+                onPressed: () async {
+                  await gFFI.userModel.logOut();
+                },
+                style: TextButton.styleFrom(foregroundColor: MyTheme.darkGray),
+                child: const Text('退出'),
+              )
+            else
+              ElevatedButton(
+                onPressed: () async {
+                  await loginDialog();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LpBrand.blue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20)),
+                ),
+                child: const Text('登录'),
+              ),
+          ],
+        ),
+      );
+    });
   }
 
   /// Callback for the connect button.

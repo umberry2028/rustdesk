@@ -62,17 +62,19 @@ class _PeerCardState extends State<_PeerCard>
   Widget gestureDetector({required Widget child}) {
     final PeerTabModel peerTabModel = Provider.of(context);
     final peer = super.widget.peer;
+    final lpSimple = bind.isCustomClient();
     return GestureDetector(
         // Web card actions have their own semantics; preserve pointer double-clicks.
         excludeFromSemantics: isWebDesktop,
-        onDoubleTap: peerTabModel.multiSelectionMode
+        onDoubleTap: (peerTabModel.multiSelectionMode || lpSimple)
             ? null
             : () => widget.connect(context, peer.id),
         onTap: () {
           if (peerTabModel.multiSelectionMode) {
             peerTabModel.select(peer);
           } else {
-            if (isMobile) {
+            if (isMobile || lpSimple) {
+              // LP Remote：单击设备即连接（同时去掉双击延迟，触屏更跟手）
               widget.connect(context, peer.id);
             } else {
               peerTabModel.select(peer);
