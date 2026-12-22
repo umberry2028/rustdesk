@@ -274,7 +274,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   }
 
   @override
-  @override
   Widget build(BuildContext context) {
     super.build(context);
     // LP Remote 极简设置页：Tailscale 风格，单张卡片、只保留真实可用项。
@@ -324,9 +323,11 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
     return Scaffold(
       backgroundColor: bg,
       body: FutureBuilder<Map<String, String>>(
-        future: () async => {
-          'id': await bind.mainGetMyId(),
-          'version': await bind.mainGetVersion(),
+        future: () async {
+          return {
+            'id': await bind.mainGetMyId(),
+            'version': await bind.mainGetVersion(),
+          };
         }(),
         builder: (context, snap) {
           final id = snap.data?['id'] ?? '';
