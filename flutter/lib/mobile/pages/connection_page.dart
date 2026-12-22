@@ -221,7 +221,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
       listenable: gFFI.serverModel,
       builder: (context, _) {
         final on = gFFI.serverModel.mediaOk;
-        final id = gFFI.serverModel.serverId.id;
+        final id = gFFI.serverModel.serverId.text.replaceAll(' ', '');
         return Container(
           margin: const EdgeInsets.only(bottom: 4),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
