@@ -865,10 +865,11 @@ Future<bool?> _openLoginDialog() async {
       setState(() => isInProgress = false);
     }
 
-    thirdAuthWidget() => Obx(() {
-          if (bind.isCustomClient()) {
-            return Offstage();
-          }
+    // LP Remote：自定义客户端不显示第三方登录，直接返回空占位；
+    // 不能把判断放在 Obx 里（没有读取可观察对象会被 GetX 判为误用，发布版渲染成灰色块）。
+    thirdAuthWidget() => bind.isCustomClient()
+        ? const SizedBox.shrink()
+        : Obx(() {
           final error = loginOptionsError.value;
           final inProgress = loginOptionsInProgress.value;
           if (error != null) {

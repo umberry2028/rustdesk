@@ -199,6 +199,18 @@ class _RemotePageState extends State<RemotePage>
 
     _ffi.ffiModel.updateEventListener(sessionId, widget.id);
     _ffi.qualityMonitorModel.checkShowQualityMonitor(sessionId);
+    // LP Remote：电脑端默认按“适应窗口”显示，避免远端分辨率更大时
+    // 鼠标移到边缘就自动滚动画面（看起来像触屏拖动）。
+    if (bind.isCustomClient()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final style = await bind.sessionGetViewStyle(sessionId: sessionId) ?? '';
+        if (style.isEmpty || style == kRemoteViewStyleOriginal) {
+          await bind.sessionSetViewStyle(
+              sessionId: sessionId, value: kRemoteViewStyleAdaptive);
+          _ffi.canvasModel.updateViewStyle();
+        }
+      });
+    }
     _ffi.dialogManager.loadMobileActionsOverlayVisible();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Session option should be set after models.dart/FFI.start

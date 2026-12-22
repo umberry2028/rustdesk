@@ -301,8 +301,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   ],
                 ),
               ),
-              // 搜索 / 连接栏
-              Padding(
+              // 登录后像手机端一样只展示设备列表；未登录时保留设备代码输入。
+              Obx(() {
+                if (gFFI.userModel.isLogin) return const SizedBox.shrink();
+                return Padding(
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
                 child: Row(
                   children: [
@@ -349,7 +351,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     ),
                   ],
                 ),
-              ),
+              );
+              }),
               // 设备列表（复用现成组件，带在线状态）
               const Expanded(
                 child: PeerTabPage(),

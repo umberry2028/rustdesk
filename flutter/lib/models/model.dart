@@ -3940,6 +3940,14 @@ class QualityMonitorModel with ChangeNotifier {
   }
 
   checkShowQualityMonitor(SessionID sessionId) async {
+    // LP Remote：极简模式不显示半透明的性能/刷新率浮层
+    if (bind.isCustomClient()) {
+      if (_show) {
+        _show = false;
+        notifyListeners();
+      }
+      return;
+    }
     final show = await bind.sessionGetToggleOption(
             sessionId: sessionId, arg: 'show-quality-monitor') ==
         true;
