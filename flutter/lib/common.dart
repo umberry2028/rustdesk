@@ -3264,6 +3264,11 @@ Future<bool> canBeBlocked() async {
     // so it should never be blocked by a remote session.
     return false;
   }
+  // LP Remote：个人自用场景下不存在"被远程控制时锁死本机界面"的需求，
+  // 否则被控端窗口会被 50% 黑色遮罩盖住且吞掉所有点击（设备列表/设置全失效）。
+  if (bind.isCustomClient()) {
+    return false;
+  }
   // First check control permission
   final controlPermission = await bind.mainGetCommon(
       key: "is-remote-modify-enabled-by-control-permissions");

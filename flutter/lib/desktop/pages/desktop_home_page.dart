@@ -64,7 +64,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
     if (bind.isCustomClient() && !isIncomingOnly && !bind.isOutgoingOnly()) {
-      return _buildBlock(child: buildJLayout(context));
+      // LP Remote：不走 buildRemoteBlock 的 50% 黑色遮罩，避免被控时整页变灰不可点。
+      return buildJLayout(context);
     }
     return _buildBlock(
         child: Row(
