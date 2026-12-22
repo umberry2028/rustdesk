@@ -55,7 +55,8 @@ class HomePageState extends State<HomePage> {
         appBarActions: [],
       ));
     }
-    if (isAndroid && !bind.isOutgoingOnly()) {
+    // LP Remote 极简模式：去掉聊天消息与共享屏幕，底部只留「连接」和「设置」
+    if (isAndroid && !bind.isOutgoingOnly() && !bind.isCustomClient()) {
       _chatPageTabIndex = _pages.length;
       _pages.addAll([ChatPage(type: ChatPageType.mobileMain), ServerPage()]);
     }

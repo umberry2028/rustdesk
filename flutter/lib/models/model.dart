@@ -1407,9 +1407,15 @@ class FfiModel with ChangeNotifier {
       if (optLocal != '') {
         _touchMode = optLocal == 'Y';
       } else {
-        final optSession = await bind.sessionGetOption(
-            sessionId: sessionId, arg: kOptionTouchMode);
-        _touchMode = optSession != '';
+        // LP Remote: 手机端默认触摸模式（指尖点哪点哪），比鼠标模式推虚拟光标更跟手；
+        // 仍可在工具栏一键切回鼠标模式（会写入 local option）。
+        if (isMobile && bind.isCustomClient()) {
+          _touchMode = true;
+        } else {
+          final optSession = await bind.sessionGetOption(
+              sessionId: sessionId, arg: kOptionTouchMode);
+          _touchMode = optSession != '';
+        }
       }
     }
     if (isMobile) {

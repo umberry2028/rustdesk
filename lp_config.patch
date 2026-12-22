@@ -32,7 +32,7 @@ index 3a84920..466f465 100644
 +            "relay-server" => "rd.vectinfo.cn",
 +            "api-server" => "https://rd.vectinfo.cn",
 +            "key" => "JR5Mh2BPF5LSwLYbx2KaadaF5fcODzPM3DK7gIDWXVo=",
-+            "allow-websocket" => "Y",
++            "allow-websocket" => "N",
 +            _ => "",
 +        };
 +        let v = get_or(

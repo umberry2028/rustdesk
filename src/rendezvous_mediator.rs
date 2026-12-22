@@ -506,6 +506,9 @@ impl RendezvousMediator {
                         if timeout {
                             fails += 1;
                             if fails >= MAX_FAILS2 {
+                                if last_register_resp.is_none() {
+                                    bail!("UDP rendezvous got no response from {}", host);
+                                }
                                 Config::update_latency(&host, -1);
                                 old_latency = 0;
                                 if last_dns_check.elapsed().as_millis() as i64 > DNS_INTERVAL {
@@ -702,7 +705,13 @@ impl RendezvousMediator {
         {
             Self::start_tcp(server, host).await
         } else {
-            Self::start_udp(server, host).await
+            match Self::start_udp(server.clone(), host.clone()).await {
+                Ok(()) => Ok(()),
+                Err(err) => {
+                    log::warn!("UDP rendezvous failed ({}), falling back to TCP", err);
+                    Self::start_tcp(server, host).await
+                }
+            }
         }
     }
 
