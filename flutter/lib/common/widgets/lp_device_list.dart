@@ -8,6 +8,7 @@ import '../../common/formatter/id_formatter.dart';
 import '../../consts.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
+import 'dialog.dart';
 import 'login.dart';
 
 /// LP Remote：极简设备列表（电脑端与手机端共用）。
@@ -166,10 +167,56 @@ class _LpDeviceListState extends State<LpDeviceList> {
   }
 }
 
-class _LpDeviceRow extends StatelessWidget {
+class _LpDeviceRow extends StatefulWidget {
   final Peer peer;
 
   const _LpDeviceRow({Key? key, required this.peer}) : super(key: key);
+
+  @override
+  State<_LpDeviceRow> createState() => _LpDeviceRowState();
+}
+
+class _LpDeviceRowState extends State<_LpDeviceRow> {
+  String _alias = '';
+
+  Peer get peer => widget.peer;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAlias();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LpDeviceRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.peer.id != widget.peer.id) {
+      _loadAlias();
+    }
+  }
+
+  void _loadAlias() {
+    try {
+      _alias = bind.mainGetPeerOptionSync(id: peer.id, key: 'alias');
+    } catch (_) {
+      _alias = '';
+    }
+  }
+
+  void _rename() {
+    final oldName = _displayName();
+    renameDialog(
+      oldName: oldName,
+      onSubmit: (String newName) async {
+        await bind.mainSetPeerAlias(id: peer.id, alias: newName);
+        if (mounted) {
+          setState(() {
+            _alias = newName;
+          });
+        }
+      },
+    );
+  }
 
   IconData _osIcon(String platform) {
     switch (platform) {
@@ -187,6 +234,7 @@ class _LpDeviceRow extends StatelessWidget {
   }
 
   String _displayName() {
+    if (_alias.isNotEmpty) return _alias;
     if (peer.alias.isNotEmpty) return peer.alias;
     if (peer.hostname.isNotEmpty) return peer.hostname;
     return formatID(peer.id);
@@ -203,6 +251,8 @@ class _LpDeviceRow extends StatelessWidget {
     final online = peer.online;
     return InkWell(
       onTap: () => connect(context, peer.id),
+      onLongPress: _rename,
+      onSecondaryTap: _rename,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -276,7 +326,16 @@ class _LpDeviceRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: '重命名',
+              icon: Icon(Icons.edit_outlined,
+                  size: 18, color: subColor.withOpacity(0.75)),
+              splashRadius: 18,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              onPressed: _rename,
+            ),
             Icon(Icons.chevron_right, size: 20, color: subColor.withOpacity(0.7)),
           ],
         ),
