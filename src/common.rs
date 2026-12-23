@@ -2288,6 +2288,11 @@ async fn secure_tcp_impl(conn: &mut Stream, key: &str, log_on_success: bool) -> 
     if use_ws() {
         return Ok(());
     }
+    // LP Remote：自建 hbbs 1.1.17 不支持 secure_tcp 密钥交换。非 wss（TCP/UDP 打洞直连）时跳过，
+    // 直接用经典明文信令，客户端之间的端到端加密不受影响。
+    if is_custom_client() {
+        return Ok(());
+    }
     key_exchange(conn, key, log_on_success).await.map(|_| ())
 }
 
@@ -2377,7 +2382,7 @@ async fn secure_tcp_silent(conn: &mut Stream, key: &str) -> ResultType<()> {
 /// `secure_tcp` keeps tolerating such a server, which the paths from before the exchange depend
 /// on. WebSocket is treated as `secure_tcp` treats it, as a transport that is encrypted already.
 pub async fn secure_tcp_required(conn: &mut Stream, key: &str) -> ResultType<()> {
-    if use_ws() {
+    if use_ws() || is_custom_client() {
         return Ok(());
     }
     if key_exchange(conn, key, true).await? {
