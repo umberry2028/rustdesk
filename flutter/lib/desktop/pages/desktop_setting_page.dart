@@ -27,6 +27,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
+import 'lp_settings_page.dart';
 
 const double _kTabWidth = 200;
 const double _kTabHeight = 42;
@@ -275,6 +276,12 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    // LP Remote：使用重做后的现代风格设置页，不再显示旧版 RustDesk 设置界面。
+    return const LpSettingsPage();
+  }
+
+  Widget _legacyBuild(BuildContext context) {
     super.build(context);
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.background,

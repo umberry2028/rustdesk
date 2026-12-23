@@ -8,6 +8,7 @@ import '../../common/formatter/id_formatter.dart';
 import '../../consts.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
+import '../lp_api.dart';
 import 'dialog.dart';
 import 'login.dart';
 
@@ -28,6 +29,7 @@ class LpDeviceList extends StatefulWidget {
 class _LpDeviceListState extends State<LpDeviceList> {
   Timer? _onlineTimer;
   Peers? _peersModel;
+  String _lastPeerIds = '';
 
   @override
   void initState() {
@@ -41,11 +43,18 @@ class _LpDeviceListState extends State<LpDeviceList> {
         gFFI.groupModel.pull(force: false);
       }
       _queryOnlines();
+      lpEnsureDevicePassword();
     });
   }
 
   void _onPeersChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final sig = gFFI.groupModel.peers.map((e) => e.id).join(',');
+    if (sig != _lastPeerIds) {
+      _lastPeerIds = sig;
+      _queryOnlines();
+    }
+    setState(() {});
   }
 
   void _queryOnlines() {
@@ -214,8 +223,46 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
             _alias = newName;
           });
         }
+        // 同步到服务端（全账号生效），再刷新列表让其他设备也看到新名字
+        final ok = await lpSyncPeerAlias(peer.id, newName);
+        if (ok) {
+          gFFI.groupModel.pull(force: true);
+        }
       },
     );
+  }
+
+  Future<void> _onTap() async {
+    String myId = '';
+    try {
+      myId = await bind.mainGetMyId();
+    } catch (_) {}
+    if (myId.isNotEmpty && peer.id == myId) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          icon: const Icon(Icons.warning_amber_rounded,
+              color: Color(0xFFF59E0B), size: 34),
+          title: const Text('这是本机设备'),
+          content: const Text(
+            '不能连接本机自己，否则会出现画面递归或卡死。\n请选择其他设备。',
+            textAlign: TextAlign.center,
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('知道了'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    connect(context, peer.id);
   }
 
   IconData _osIcon(String platform) {
@@ -250,7 +297,7 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
             Colors.grey;
     final online = peer.online;
     return InkWell(
-      onTap: () => connect(context, peer.id),
+      onTap: _onTap,
       onLongPress: _rename,
       onSecondaryTap: _rename,
       child: Padding(

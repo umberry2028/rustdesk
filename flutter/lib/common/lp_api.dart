@@ -1,0 +1,114 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:http/http.dart' as http;
+
+/// LP Remote：旧版统一永久密码（仅作老设备兼容兜底）。
+const String kLpLegacyPassword = 'Lp202612';
+
+Future<String> _lpApiBase() async {
+  final base = await bind.mainGetApiServer();
+  return base.endsWith('/') ? base.substring(0, base.length - 1) : base;
+}
+
+Map<String, String> _authHeaders([String? token]) {
+  final t = token ?? bind.mainGetLocalOption(key: 'access_token');
+  final headers = <String, String>{'Content-Type': 'application/json'};
+  if (t.isNotEmpty) {
+    headers['Authorization'] = 'Bearer $t';
+  }
+  return headers;
+}
+
+/// 从服务端获取某台设备的独立访问密码（仅账号名下设备可查）。
+/// 失败返回空字符串，由调用方决定是否回退旧密码。
+Future<String> lpFetchPeerPassword(String id) async {
+  try {
+    final base = await _lpApiBase();
+    final uri = Uri.parse('$base/lp/peer/password?id=${Uri.encodeQueryComponent(id)}');
+    final resp = await http
+        .get(uri, headers: _authHeaders())
+        .timeout(const Duration(seconds: 4));
+    if (resp.statusCode != 200) return '';
+    final data = json.decode(utf8.decode(resp.bodyBytes));
+    if (data is Map && data['password'] is String) {
+      return data['password'] as String;
+    }
+  } catch (_) {}
+  return '';
+}
+
+String lpGenerateDevicePassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  final rnd = Random.secure();
+  return List.generate(14, (_) => chars[rnd.nextInt(chars.length)]).join();
+}
+
+bool _lpPasswordChecked = false;
+
+/// 每台设备首次运行时把统一密码替换成独立随机密码，并登记到服务端。
+/// 之后所有登录同一账号的设备连接它时都会自动取用这个独立密码。
+Future<void> lpEnsureDevicePassword() async {
+  if (_lpPasswordChecked) return;
+  _lpPasswordChecked = true;
+  try {
+    final myId = await bind.mainGetMyId();
+    if (myId.isEmpty) return;
+    var pwd = bind.mainGetLocalOption(key: 'lp_device_password');
+    if (pwd.isEmpty || pwd == kLpLegacyPassword || pwd.length < 12) {
+      final candidate = lpGenerateDevicePassword();
+      final ok =
+          await bind.mainSetPermanentPasswordWithResult(password: candidate);
+      if (!ok) {
+        // 服务尚未就绪，下次启动再试
+        _lpPasswordChecked = false;
+        return;
+      }
+      bind.mainSetLocalOption(key: 'lp_device_password', value: candidate);
+      pwd = candidate;
+    }
+    final uuid = await bind.mainGetUuid();
+    final uploaded = await lpUploadDevicePassword(myId, uuid, pwd);
+    if (!uploaded) {
+      _lpPasswordChecked = false;
+    }
+  } catch (_) {
+    _lpPasswordChecked = false;
+  }
+}
+
+/// 把本机生成的独立密码登记到服务端，供同账号其他设备自动连接时取用。
+Future<bool> lpUploadDevicePassword(
+    String id, String uuid, String password) async {
+  try {
+    final base = await _lpApiBase();
+    final resp = await http
+        .post(
+          Uri.parse('$base/lp/device/password'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'id': id, 'uuid': uuid, 'password': password}),
+        )
+        .timeout(const Duration(seconds: 4));
+    return resp.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// 同步设备备注名到服务端（写入 rustdesk-api 的 peers.alias），全账号可见。
+Future<bool> lpSyncPeerAlias(String id, String alias) async {
+  try {
+    final base = await _lpApiBase();
+    final resp = await http
+        .post(
+          Uri.parse('$base/lp/peer/alias'),
+          headers: _authHeaders(),
+          body: json.encode({'id': id, 'alias': alias}),
+        )
+        .timeout(const Duration(seconds: 4));
+    return resp.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}

@@ -39,6 +39,7 @@ import 'desktop/pages/file_manager_page.dart' as desktop_file_manager;
 import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'models/model.dart';
+import 'common/lp_api.dart';
 import 'models/platform_model.dart';
 
 import 'package:flutter_hbb/native/win32.dart'
@@ -2673,10 +2674,15 @@ connect(BuildContext context, String id,
     bool? isSharedPassword,
     String loginMethod = ''}) async {
   if (id == '') return;
-  // LP Remote: 内置访问密码，连接时自动带入，登录账号的设备无需再次手动输入密码。
-  // 被控端安装包在装机时统一设置同一永久密码，因此这里直接填同一值即可通过验证。
-  if ((password == null || password.isEmpty) && connToken == null && isSharedPassword != true) {
-    password = 'Lp202612';
+  // LP Remote：每台设备安装后自动生成独立访问密码，连接时按设备 ID 从服务端取回，
+  // 账号名下设备无需手动输入密码；取不到时（老版本设备）回退到旧统一密码。
+  if ((password == null || password.isEmpty) &&
+      connToken == null &&
+      isSharedPassword != true) {
+    password = await lpFetchPeerPassword(id);
+    if (password.isEmpty) {
+      password = kLpLegacyPassword;
+    }
   }
   if (!isDesktop || desktopType == DesktopType.main) {
     try {

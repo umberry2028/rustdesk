@@ -89,13 +89,9 @@ class GroupModel {
         !deviceGroups.any((d) => d.name == selectedAccessibleItemName.value)) {
       selectedAccessibleItemName.value = '';
     }
-    // recover online
-    final oldOnlineIDs = peers.where((e) => e.online).map((e) => e.id).toList();
+    // 在线状态完全以 hbbs 的实时查询结果为准（由设备列表定时 queryOnlines 更新），
+    // 不再沿用上一次的在线标记，避免离线设备残留绿点。
     peers.value = tmpPeers;
-    peers
-        .where((e) => oldOnlineIDs.contains(e.id))
-        .map((e) => e.online = true)
-        .toList();
     groupLoadError.value = '';
     _callbackPeerUpdate();
   }

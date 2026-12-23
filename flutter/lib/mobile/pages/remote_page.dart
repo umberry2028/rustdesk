@@ -658,11 +658,20 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   'Y')
                                 IconButton(
                                   color: Colors.white,
+                                  tooltip: gFFI.ffiModel.touchMode
+                                      ? '切换为鼠标模式'
+                                      : '切换为触屏模式',
                                   icon: Icon(gFFI.ffiModel.touchMode
                                       ? Icons.touch_app
                                       : Icons.mouse),
-                                  onPressed: () => setState(
-                                      () => _showGestureHelp = !_showGestureHelp),
+                                  onPressed: () {
+                                    gFFI.ffiModel.toggleTouchMode();
+                                    final v =
+                                        gFFI.ffiModel.touchMode ? 'Y' : 'N';
+                                    bind.mainSetLocalOption(
+                                        key: kOptionTouchMode, value: v);
+                                    setState(() {});
+                                  },
                                 ),
                             ]) +
                   (isWeb
@@ -685,6 +694,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   ))
                         ]) +
                   [
+                    IconButton(
+                      color: Colors.white,
+                      tooltip: '画质与帧率',
+                      icon: const Icon(Icons.hd_outlined),
+                      onPressed: () {
+                        setState(() => _showEdit = false);
+                        showOptions(context, widget.id, gFFI.dialogManager);
+                      },
+                    ),
                     IconButton(
                       color: Colors.white,
                       icon: Icon(Icons.more_vert),
