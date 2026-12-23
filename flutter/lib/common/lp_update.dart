@@ -38,9 +38,9 @@ class LpUpdateInfo {
   });
 }
 
-/// 启动后自动检查更新（仅 Windows / Android，静默失败；每隔 6 小时再查一次）。
+/// 启动后自动检查更新（Windows / Android / iOS，静默失败；每隔 6 小时再查一次）。
 void lpCheckUpdateOnStart() {
-  if (isWeb || (!isWindows && !isAndroid)) return;
+  if (isWeb || (!isWindows && !isAndroid && !isIOS)) return;
   Timer(const Duration(seconds: 6), () => lpCheckUpdate(silent: true));
   Timer.periodic(const Duration(hours: 6), (_) => lpCheckUpdate(silent: true));
 }
@@ -58,7 +58,9 @@ Future<LpUpdateInfo?> lpFetchUpdateInfo() async {
     final build = rawBuild is int
         ? rawBuild
         : int.tryParse('${rawBuild ?? ''}') ?? 0;
-    final platformKey = isAndroid ? 'android' : (isWindows ? 'windows' : '');
+    final platformKey = isAndroid
+        ? 'android'
+        : (isIOS ? 'ios' : (isWindows ? 'windows' : ''));
     if (platformKey.isEmpty) return null;
     final p = data[platformKey];
     if (p is! Map<String, dynamic>) return null;
@@ -82,7 +84,7 @@ Future<LpUpdateInfo?> lpFetchUpdateInfo() async {
 
 /// [silent] 为 true 时只在新版本可用且用户未跳过该版本时弹窗。
 Future<void> lpCheckUpdate({bool silent = false}) async {
-  if (isWeb || (!isWindows && !isAndroid)) {
+  if (isWeb || (!isWindows && !isAndroid && !isIOS)) {
     if (!silent) showToast('当前平台暂不支持应用内更新');
     return;
   }
@@ -124,7 +126,9 @@ void _lpShowUpdateDialog(LpUpdateInfo info) {
           Text(
             isAndroid
                 ? '点击“立即更新”将下载安装包，并打开系统安装界面。'
-                : '点击“立即更新”将下载安装程序并自动安装、重启（会弹出管理员权限确认）。',
+                : (isIOS
+                    ? '点击“立即更新”将打开下载页面；iOS 安装包未签名，需要用 AltStore / Sideloadly 重新签名安装。'
+                    : '点击“立即更新”将下载安装程序并自动安装、重启（会弹出管理员权限确认）。'),
             style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
           ),
         ],
@@ -318,6 +322,14 @@ class _LpUpdateProgressDialogState extends State<_LpUpdateProgressDialog> {
               ? '已打开系统安装界面，请按提示完成安装'
               : '需要先允许“安装未知应用”，已打开设置页；授权后请再次点击“立即更新”';
         });
+      } else if (isIOS) {
+        setState(() {
+          _busy = false;
+          _indeterminate = false;
+          _progress = 1;
+          _status = '已打开下载页面；请下载后用 AltStore / Sideloadly 重新签名安装';
+        });
+        await launchUrl(Uri.parse(widget.info.url));
       } else {
         setState(() {
           _busy = false;

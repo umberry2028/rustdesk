@@ -761,6 +761,47 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        _card(
+          surface,
+          border,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('被控时隐藏连接管理窗口',
+                        style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: text)),
+                    const SizedBox(height: 2),
+                    Text(
+                        '开启后，别人连接本机时不显示“连接管理”小窗口（权限按钮和断开按钮也随之隐藏）。开启时会同时把连接接受方式设为“仅密码验证”（本机已用固定密码，行为不变）；下次被控时生效。',
+                        style: TextStyle(fontSize: 12, color: sub)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Switch(
+                value: option2bool('allow-hide-cm',
+                    bind.mainGetOptionSync(key: 'allow-hide-cm')),
+                onChanged: (v) async {
+                  if (v) {
+                    await bind.mainSetOption(
+                        key: 'approve-mode', value: 'password');
+                  }
+                  await bind.mainSetOption(
+                      key: 'allow-hide-cm',
+                      value: bool2option('allow-hide-cm', v));
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
