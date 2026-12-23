@@ -537,7 +537,9 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
   // ---------------- 连接与画质 ----------------
   Widget _qualitySection(BuildContext context, bool dark, Color surface,
       Color border, Color text, Color sub) {
-    final quality = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
+    final qualityRaw = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
+    final quality =
+        qualityRaw.isEmpty ? kRemoteImageQualityBest : qualityRaw;
     final codec = bind.mainGetUserDefaultOption(key: kOptionCodecPreference);
     final codecOptions = <String, String>{
       'auto': '自动',
@@ -627,6 +629,42 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
                 '根据网络情况自动调整画质与码率',
                 isServer: true,
                 optionKey: kOptionEnableAbr,
+              ),
+              _divider(border),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('自动匹配远程分辨率',
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: text)),
+                          const SizedBox(height: 2),
+                          Text(
+                              '远端分辨率比窗口大时，自动切到最接近的受支持分辨率，按 1:1 像素显示、文字更清晰；断开后自动恢复远端原分辨率',
+                              style: TextStyle(fontSize: 12, color: sub)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Switch(
+                      value: bind.mainGetLocalOption(
+                              key: 'lp_auto_fit_resolution') !=
+                          'N',
+                      onChanged: (v) async {
+                        await bind.mainSetLocalOption(
+                            key: 'lp_auto_fit_resolution',
+                            value: v ? 'Y' : 'N');
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

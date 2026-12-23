@@ -695,7 +695,8 @@ impl VideoQoS {
         };
         match self.latest_quality() {
             Quality::Best => {
-                let mut min = BR_BEST / 2.5;
+                // LP Remote: keep the congestion floor moderate after raising BR_BEST
+                let mut min = BR_BEST / 3.0;
                 if let Some(ratio_1mbps) = ratio_1mbps {
                     if min > ratio_1mbps {
                         min = ratio_1mbps;

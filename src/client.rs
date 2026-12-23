@@ -3461,6 +3461,9 @@ impl LoginConfigHandler {
             Some(ImageQuality::Low)
         } else if q == "best" {
             Some(ImageQuality::Best)
+        } else if q.is_empty() {
+            // LP Remote: default to "best" so text stays sharp on fresh installs/peers
+            Some(ImageQuality::Best)
         } else if q == "balanced" {
             if ignore_default {
                 None

@@ -112,10 +112,10 @@ class ImagePainter extends CustomPainter {
     // https://api.flutter-io.cn/flutter/dart-ui/FilterQuality.html
     var paint = Paint();
     if ((scale - 1.0).abs() > 0.001) {
-      paint.filterQuality = FilterQuality.medium;
-      if (scale > 10.00000) {
-        paint.filterQuality = FilterQuality.high;
-      }
+      // LP Remote: 缩放时优先保证文字清晰，统一用双三次重采样，避免缩小后细字体发虚、出现彩边。
+      // 缩得很小（<0.5）时仍用 mipmap 避免锯齿。
+      paint.filterQuality =
+          scale < 0.5 ? FilterQuality.medium : FilterQuality.high;
     }
     // It's strange that if (scale < 0.5 && paint.filterQuality == FilterQuality.medium)
     // The canvas.drawImage will not work on web

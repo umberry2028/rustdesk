@@ -133,6 +133,11 @@ class _RemotePageState extends State<RemotePage>
   Worker? _waylandKeyboardModeWorker;
   bool _waylandKeyboardModeNormalized = false;
   bool _waylandKeyboardModeNormalizing = false;
+  // LP Remote: quality default + auto-fit remote resolution state
+  bool _lpQualityApplied = false;
+  Timer? _lpAutoFitTimer;
+  Size? _lpLastCanvasSize;
+  String _lpLastFitKey = '';
 
   SessionID get sessionId => _ffi.sessionId;
 
@@ -177,8 +182,14 @@ class _RemotePageState extends State<RemotePage>
             toolbarState: widget.toolbarState);
         registerToolbarShortcuts(context, widget.id, _ffi);
       }
+      // LP Remote: 会话就绪后应用默认画质，并自动匹配远程分辨率（桌面端）。
+      if (isDesktop && !isWeb) {
+        _lpApplyDefaultQuality();
+        _lpScheduleAutoFitResolution(delay: const Duration(milliseconds: 300));
+      }
     });
     _ffi.canvasModel.initializeEdgeScrollFallback(this);
+    _ffi.canvasModel.addListener(_lpOnCanvasChanged);
     _ffi.start(
       widget.id,
       password: widget.password,
@@ -662,6 +673,105 @@ class _RemotePageState extends State<RemotePage>
     }
   }
 
+  // ---------------- LP Remote: 默认画质 ----------------
+  // 设置页里选的“默认画质”对已存在的老设备也生效；未设置时把老配置里的
+  // balanced 升级为 best，避免细字体发虚。
+  Future<void> _lpApplyDefaultQuality() async {
+    if (_lpQualityApplied || !isDesktop || isWeb) return;
+    _lpQualityApplied = true;
+    try {
+      final cur = await bind.sessionGetImageQuality(sessionId: sessionId) ?? '';
+      final def = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
+      String want = '';
+      if (def.isNotEmpty) {
+        want = def;
+      } else if (cur.isEmpty || cur == kRemoteImageQualityBalanced) {
+        want = kRemoteImageQualityBest;
+      }
+      if (want.isNotEmpty && want != cur) {
+        await bind.sessionSetImageQuality(sessionId: sessionId, value: want);
+        debugPrint('LP apply default image quality: $cur -> $want');
+      }
+    } catch (e) {
+      debugPrint('LP apply default image quality failed: $e');
+    }
+  }
+
+  // ---------------- LP Remote: 自动匹配远程分辨率 ----------------
+  static const _kLpAutoFitResolutionKey = 'lp_auto_fit_resolution';
+
+  bool _lpAutoFitEnabled() {
+    try {
+      return bind.mainGetLocalOption(key: _kLpAutoFitResolutionKey) != 'N';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  void _lpOnCanvasChanged() {
+    if (!isDesktop || isWeb) return;
+    final size = _ffi.canvasModel.size;
+    if (size.width <= 0 || size.height <= 0) return;
+    if (_lpLastCanvasSize == size) return;
+    _lpLastCanvasSize = size;
+    // 窗口尺寸变化（还原/最大化/拖拽）后稍等再切，避免拖动过程中频繁切换分辨率
+    _lpScheduleAutoFitResolution(delay: const Duration(milliseconds: 900));
+  }
+
+  void _lpScheduleAutoFitResolution({Duration delay = Duration.zero}) {
+    _lpAutoFitTimer?.cancel();
+    _lpAutoFitTimer = Timer(delay, _lpAutoFitResolution);
+  }
+
+  Future<void> _lpAutoFitResolution() async {
+    if (!mounted || !isDesktop || isWeb) return;
+    if (!_lpAutoFitEnabled()) return;
+    try {
+      final pi = _ffi.ffiModel.pi;
+      if (pi.currentDisplay == kAllDisplayValue) return;
+      final display = pi.tryGetDisplayIfNotAllDisplay();
+      if (display == null || display.width <= 0 || display.height <= 0) return;
+      // 虚拟显示器/隐私屏不自动改分辨率
+      if (display.isVirtualDisplayResolution) return;
+      final resolutions = pi.resolutions;
+      if (resolutions.isEmpty) return;
+      final size = _ffi.canvasModel.size;
+      if (size.width <= 0 || size.height <= 0) return;
+      final dpr = MediaQueryData.fromView(View.of(context)).devicePixelRatio;
+      final targetW = size.width * dpr;
+      final targetH = size.height * dpr;
+      // 远端画面本来就能按 1:1（不缩小）显示时不处理
+      if (display.width <= targetW * 1.02 && display.height <= targetH * 1.02) {
+        return;
+      }
+      // 选不超过窗口像素的最大受支持分辨率，保证 1:1 像素、文字清晰
+      Resolution? best;
+      for (final r in resolutions) {
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.width <= targetW * 1.02 && r.height <= targetH * 1.02) {
+          if (best == null || r.width * r.height > best.width * best.height) {
+            best = r;
+          }
+        }
+      }
+      if (best == null) return;
+      if (best.width == display.width && best.height == display.height) return;
+      final key = '${pi.currentDisplay}:${best.width}x${best.height}';
+      if (_lpLastFitKey == key) return;
+      _lpLastFitKey = key;
+      debugPrint('LP auto fit resolution ${display.width}x${display.height} -> '
+          '${best.width}x${best.height} (window ${targetW.toInt()}x${targetH.toInt()})');
+      await bind.sessionChangeResolution(
+        sessionId: sessionId,
+        display: pi.currentDisplay,
+        width: best.width,
+        height: best.height,
+      );
+    } catch (e) {
+      debugPrint('LP auto fit resolution failed: $e');
+    }
+  }
+
   @override
   Future<void> dispose() async {
     final closeSession = closeSessionOnDispose.remove(widget.id) ?? true;
@@ -684,6 +794,9 @@ class _RemotePageState extends State<RemotePage>
 
     _pointerLockCenterDebounceTimer?.cancel();
     _pointerLockCenterDebounceTimer = null;
+    _lpAutoFitTimer?.cancel();
+    _lpAutoFitTimer = null;
+    _ffi.canvasModel.removeListener(_lpOnCanvasChanged);
     _waylandKeyboardModeWorker?.dispose();
     // Clear callback reference to prevent memory leaks and stale references
     _ffi.inputModel.onRelativeMouseModeDisabled = null;

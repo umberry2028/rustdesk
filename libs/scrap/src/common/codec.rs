@@ -890,7 +890,8 @@ pub fn allow_d3d_render() -> bool {
     option2bool(OPTION, &hbb_common::config::LocalConfig::get_option(OPTION))
 }
 
-pub const BR_BEST: f32 = 1.5;
+// LP Remote：提高“高清”档码率上限，减少细字体/桌面文字的发虚与色度涂抹
+pub const BR_BEST: f32 = 2.0;
 pub const BR_BALANCED: f32 = 0.67;
 pub const BR_SPEED: f32 = 0.5;
 
