@@ -1243,6 +1243,12 @@ void checkClickTime(int id, Function() callback) async {
 }
 
 bool allowRemoteCMModification() {
+  // LP Remote：连接管理窗口必须始终可操作——既包括本机直接点，也包括从远端会话里点
+  // 权限开关 / 断开按钮。否则默认（allow-remote-cm-modification 为空）会被 buildRemoteBlock
+  // 的 AbsorbPointer 吞掉所有点击：按钮看着正常，实际点不动。
+  if (isCustomClient) {
+    return true;
+  }
   return option2bool(kOptionAllowRemoteCmModification,
       bind.mainGetLocalOption(key: kOptionAllowRemoteCmModification));
 }
