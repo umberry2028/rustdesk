@@ -150,9 +150,12 @@ void _lpShowUpdateDialog(LpUpdateInfo info) {
 
 void _lpStartUpdate(LpUpdateInfo info) {
   gFFI.dialogManager.show((setState, close, context) {
-    return _LpUpdateProgressDialog(
-      info: info,
-      onClose: () => close(),
+    return CustomAlertDialog(
+      title: Text('更新到 ${info.version}'),
+      content: _LpUpdateProgressDialog(
+        info: info,
+        onClose: () => close(),
+      ),
     );
   }, tag: 'lp-update-progress');
 }
@@ -350,25 +353,28 @@ class _LpUpdateProgressDialogState extends State<_LpUpdateProgressDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return CustomAlertDialog(
-      title: Text('更新到 ${widget.info.version}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_status, style: const TextStyle(fontSize: 13)),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(value: _indeterminate ? null : _progress),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!,
-                style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
-          ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_status, style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 12),
+        LinearProgressIndicator(value: _indeterminate ? null : _progress),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          Text(_error!,
+              style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
         ],
-      ),
-      actions: [
-        dialogButton(_busy ? '请稍候' : '关闭',
-            onPressed: _busy ? null : widget.onClose, isOutline: true),
+        if (!_busy) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton(
+              onPressed: widget.onClose,
+              child: const Text('关闭'),
+            ),
+          ),
+        ],
       ],
     );
   }
