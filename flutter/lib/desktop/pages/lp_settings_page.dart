@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/common/lp_api.dart';
+import 'package:flutter_hbb/common/lp_update.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -874,6 +875,29 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
                   _infoRow(text, sub, '自建服务器', 'rd.vectinfo.cn'),
                   _divider(border),
                   _infoRow(text, sub, '基于', 'RustDesk 开源内核'),
+                  _divider(border),
+                  InkWell(
+                    onTap: () => lpCheckUpdate(silent: false),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text('检查更新',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: sub)),
+                          ),
+                          Text('更新号 $kLpUpdateBuild',
+                              style: TextStyle(fontSize: 13.5, color: sub)),
+                          const SizedBox(width: 6),
+                          Icon(Icons.chevron_right_rounded,
+                              size: 18, color: sub),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

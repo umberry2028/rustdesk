@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
+import '../../common/lp_update.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
 import '../../consts.dart';
@@ -1059,6 +1060,14 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
         SettingsSection(
           title: Text(translate("About")),
           tiles: [
+            SettingsTile(
+                onPressed: (context) => lpCheckUpdate(silent: false),
+                title: const Text('检查更新'),
+                value: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('更新号 $kLpUpdateBuild'),
+                ),
+                leading: Icon(Icons.system_update)),
             SettingsTile(
                 onPressed: (context) async {
                   await launchUrl(Uri.parse(url));
