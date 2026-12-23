@@ -505,8 +505,8 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
                       langsMap[v[0].toString()] = v[1].toString();
                     }
                   } catch (_) {}
-                  final keys = [defaultOptionLang, ...langsMap.keys];
-                  final values = [
+                  final keys = <String>[defaultOptionLang, ...langsMap.keys];
+                  final values = <String>[
                     '默认（简体中文）',
                     ...langsMap.values
                   ];
