@@ -137,7 +137,6 @@ class _RemotePageState extends State<RemotePage>
   bool _lpQualityApplied = false;
   Timer? _lpAutoFitTimer;
   Size? _lpLastCanvasSize;
-  String _lpLastFitKey = '';
 
   SessionID get sessionId => _ffi.sessionId;
 
@@ -185,7 +184,7 @@ class _RemotePageState extends State<RemotePage>
       // LP Remote: 会话就绪后应用默认画质，并自动匹配远程分辨率（桌面端）。
       if (isDesktop && !isWeb) {
         _lpApplyDefaultQuality();
-        _lpScheduleAutoFitResolution(delay: const Duration(milliseconds: 300));
+        _lpScheduleAutoFitResolution(delay: const Duration(milliseconds: 1500));
       }
     });
     _ffi.canvasModel.initializeEdgeScrollFallback(this);
@@ -740,15 +739,19 @@ class _RemotePageState extends State<RemotePage>
       final dpr = MediaQueryData.fromView(View.of(context)).devicePixelRatio;
       final targetW = size.width * dpr;
       final targetH = size.height * dpr;
-      // 远端画面本来就能按 1:1（不缩小）显示时不处理
-      if (display.width <= targetW * 1.02 && display.height <= targetH * 1.02) {
-        return;
-      }
-      // 选不超过窗口像素的最大受支持分辨率，保证 1:1 像素、文字清晰
+      if (targetW < 640 || targetH < 360) return;
+      // 画面区域通常比窗口略小（标题栏/工具栏/边框），留 8% 余量，
+      // 否则 1280x720 窗口会因为画布只有 ~1240x680 而匹配不到 1280x720。
+      const slack = 1.08;
+      final displayAspect = display.width / display.height;
+      // 选不超过窗口像素的最大受支持分辨率，保证 1:1 像素、文字清晰；
+      // 只选与远端当前画面宽高比一致的档位（如 16:9），避免把 1920x1080 改成 800x600/1024x768 这类 4:3 档。
       Resolution? best;
       for (final r in resolutions) {
         if (r.width <= 0 || r.height <= 0) continue;
-        if (r.width <= targetW * 1.02 && r.height <= targetH * 1.02) {
+        final aspect = r.width / r.height;
+        if ((aspect - displayAspect).abs() / displayAspect > 0.03) continue;
+        if (r.width <= targetW * slack && r.height <= targetH * slack) {
           if (best == null || r.width * r.height > best.width * best.height) {
             best = r;
           }
@@ -756,9 +759,6 @@ class _RemotePageState extends State<RemotePage>
       }
       if (best == null) return;
       if (best.width == display.width && best.height == display.height) return;
-      final key = '${pi.currentDisplay}:${best.width}x${best.height}';
-      if (_lpLastFitKey == key) return;
-      _lpLastFitKey = key;
       debugPrint('LP auto fit resolution ${display.width}x${display.height} -> '
           '${best.width}x${best.height} (window ${targetW.toInt()}x${targetH.toInt()})');
       await bind.sessionChangeResolution(
