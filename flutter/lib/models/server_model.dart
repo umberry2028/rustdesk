@@ -778,6 +778,24 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  void updateClientStats(Map<String, dynamic> evt) {
+    try {
+      final client = Client.fromJson(jsonDecode(evt["client"]));
+      final index = _clients.indexWhere((element) => element.id == client.id);
+      if (index != -1) {
+        final target = _clients[index];
+        target.fps = client.fps;
+        target.bitrate = client.bitrate;
+        target.delay = client.delay;
+        target.width = client.width;
+        target.height = client.height;
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("updateClientStats failed: $e");
+    }
+  }
+
   void androidUpdatekeepScreenOn() async {
     if (!isAndroid) return;
     var floatingWindowDisabled =
@@ -829,6 +847,13 @@ class Client {
   bool inVoiceCall = false;
   bool incomingVoiceCall = false;
 
+  // LP Remote: live connection stats pushed from the controlled connection once per second.
+  int fps = 0;
+  int bitrate = 0; // bytes per second
+  int delay = 0; // ms
+  int width = 0;
+  int height = 0;
+
   RxInt unreadChatMessageCount = 0.obs;
 
   Client(this.id, this.authorized, this.isFileTransfer, this.isViewCamera,
@@ -857,6 +882,11 @@ class Client {
     fromSwitch = json['from_switch'];
     inVoiceCall = json['in_voice_call'];
     incomingVoiceCall = json['incoming_voice_call'];
+    fps = json['fps'] ?? 0;
+    bitrate = json['bitrate'] ?? 0;
+    delay = json['delay'] ?? 0;
+    width = json['width'] ?? 0;
+    height = json['height'] ?? 0;
   }
 
   Map<String, dynamic> toJson() {
@@ -882,6 +912,11 @@ class Client {
     data['from_switch'] = fromSwitch;
     data['in_voice_call'] = inVoiceCall;
     data['incoming_voice_call'] = incomingVoiceCall;
+    data['fps'] = fps;
+    data['bitrate'] = bitrate;
+    data['delay'] = delay;
+    data['width'] = width;
+    data['height'] = height;
     return data;
   }
 

@@ -72,6 +72,8 @@ impl InvokeUiCM for SciterHandler {
         );
     }
 
+    fn update_client_stats(&self, _client: &crate::ui_cm_interface::Client) {}
+
     fn file_transfer_log(&self, _action: &str, _log: &str) {}
 }
 

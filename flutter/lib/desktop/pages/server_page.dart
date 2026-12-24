@@ -394,6 +394,10 @@ Widget buildConnectionCard(Client client) {
                   client.disconnected
               ? Offstage()
               : _PrivilegeBoard(client: client),
+          if (client.type_() == ClientType.remote &&
+              client.authorized &&
+              !client.disconnected)
+            _CmStatsBoard(client: client),
           Expanded(
             child: Align(
               alignment: Alignment.bottomCenter,
@@ -622,6 +626,84 @@ class _CmHeaderState extends State<_CmHeader>
           color: Colors.white,
           fontSize: 55,
         ),
+      ),
+    );
+  }
+}
+
+/// LP Remote: live connection stats shown in the connection manager window
+/// (transfer rate, frame rate, latency and current display resolution).
+class _CmStatsBoard extends StatelessWidget {
+  final Client client;
+
+  const _CmStatsBoard({Key? key, required this.client}) : super(key: key);
+
+  static String _formatRate(int bytesPerSecond) {
+    if (bytesPerSecond >= 1024 * 1024) {
+      return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(2)} MB/s';
+    }
+    if (bytesPerSecond >= 1024) {
+      return '${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    }
+    return '$bytesPerSecond B/s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Get.isDarkMode;
+    final labelColor = dark ? const Color(0xFF8B93A1) : const Color(0xFF8A90A0);
+    final valueColor = dark ? const Color(0xFFF3F4F6) : const Color(0xFF111827);
+    final resolution = client.width > 0 && client.height > 0
+        ? '${client.width}×${client.height}'
+        : '-';
+    final items = <List<String>>[
+      ['连接速率', _formatRate(client.bitrate)],
+      ['刷新率', '${client.fps} fps'],
+      ['延迟', '${client.delay} ms'],
+      ['分辨率', resolution],
+    ];
+    Widget cell(List<String> item) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                item[0],
+                style: TextStyle(fontSize: 12, color: labelColor),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item[1],
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: valueColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        );
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(2, 2, 2, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF1B2029) : const Color(0xFFF5F7FB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: dark ? const Color(0xFF252B35) : const Color(0xFFE7E9EE)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(children: [cell(items[0]), cell(items[1])]),
+          const SizedBox(height: 10),
+          Row(children: [cell(items[2]), cell(items[3])]),
+        ],
       ),
     );
   }

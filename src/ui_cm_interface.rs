@@ -149,6 +149,12 @@ pub struct Client {
     pub from_switch: bool,
     pub in_voice_call: bool,
     pub incoming_voice_call: bool,
+    // LP Remote: live connection stats, refreshed once per second by the controlled connection.
+    pub fps: u32,
+    pub bitrate: u32,
+    pub delay: u32,
+    pub width: u32,
+    pub height: u32,
     #[serde(skip)]
     #[cfg(not(any(target_os = "ios")))]
     tx: UnboundedSender<Data>,
@@ -198,6 +204,8 @@ pub trait InvokeUiCM: Send + Clone + 'static + Sized {
     fn show_elevation(&self, show: bool);
 
     fn update_voice_call_state(&self, client: &Client);
+
+    fn update_client_stats(&self, client: &Client);
 
     fn file_transfer_log(&self, action: &str, log: &str);
 }
@@ -263,6 +271,11 @@ impl<T: InvokeUiCM> ConnectionManager<T> {
             tx,
             in_voice_call: false,
             incoming_voice_call: false,
+            fps: 0,
+            bitrate: 0,
+            delay: 0,
+            width: 0,
+            height: 0,
         };
         CLIENTS
             .write()
@@ -591,6 +604,22 @@ impl<T: InvokeUiCM> IpcTaskRunner<T> {
                                 }
                                 Data::ChatMessage { text } => {
                                     self.cm.new_message(self.conn_id, text);
+                                }
+                                Data::ClientStats { fps, bitrate, delay, width, height } => {
+                                    let client = {
+                                        let mut clients = CLIENTS.write().unwrap();
+                                        clients.get_mut(&self.conn_id).map(|c| {
+                                            c.fps = fps;
+                                            c.bitrate = bitrate;
+                                            c.delay = delay;
+                                            c.width = width;
+                                            c.height = height;
+                                            c.clone()
+                                        })
+                                    };
+                                    if let Some(client) = client {
+                                        self.cm.ui_handler.update_client_stats(&client);
+                                    }
                                 }
                                 Data::SwitchPermission { name, enabled } => {
                                     // Keep this branch scoped to privacy mode rollback.
@@ -1893,6 +1922,7 @@ mod tests {
             fn change_language(&self) {}
             fn show_elevation(&self, _: bool) {}
             fn update_voice_call_state(&self, _: &Client) {}
+            fn update_client_stats(&self, _: &Client) {}
             fn file_transfer_log(&self, _: &str, log: &str) {
                 self.0.send(log.to_owned()).unwrap();
             }

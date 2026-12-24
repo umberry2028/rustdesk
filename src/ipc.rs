@@ -441,6 +441,16 @@ pub enum Data {
     #[cfg(windows)]
     ControlledSessionCount(usize),
     CmErr(String),
+    // LP Remote: live stats of a controlled connection, pushed to CM once per second.
+    // fps: video frames sent in the last second, bitrate: bytes sent in the last second,
+    // delay: round-trip latency in ms, width/height: current captured display resolution.
+    ClientStats {
+        fps: u32,
+        bitrate: u32,
+        delay: u32,
+        width: u32,
+        height: u32,
+    },
     // CM-side file reading responses (Windows only)
     // These are sent from CM back to Connection when CM handles file reading
     /// Response to ReadFile: contains initial file list or error

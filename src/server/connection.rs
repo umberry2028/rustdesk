@@ -543,6 +543,13 @@ const SEND_TIMEOUT_VIDEO: u64 = 12_000;
 const SEND_TIMEOUT_OTHER: u64 = SEND_TIMEOUT_VIDEO * 10;
 const SESSION_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// LP Remote: approximate wire size of one outgoing protobuf message (varint length prefix + body).
+#[inline]
+fn lp_msg_wire_size(msg: &Message) -> u64 {
+    use hbb_common::protobuf::Message as _;
+    (msg.compute_size() as u64).saturating_add(4)
+}
+
 /// Whether the DRM backend can serve a Wayland login screen here.
 ///
 /// A cold cache probes off-thread; admission still requires a definitive `Available` verdict.
@@ -771,6 +778,9 @@ impl Connection<'_> {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         std::thread::spawn(move || Self::handle_input(_rx_input, tx_cloned));
         let mut second_timer = crate::rustdesk_interval(time::interval(Duration::from_secs(1)));
+        // LP Remote: per-second counters for the live connection stats shown in CM.
+        let mut lp_stat_frames: u32 = 0;
+        let mut lp_stat_bytes: u64 = 0;
 
         #[cfg(feature = "unix-file-copy-paste")]
         let rx_clip_holder;
@@ -1160,11 +1170,13 @@ impl Connection<'_> {
                     }
                 }
                 Some((instant, value)) = rx_video.recv() => {
-                    if !conn.video_ack_required {
-                        if let Some(message::Union::VideoFrame(vf)) = &value.union {
+                    if let Some(message::Union::VideoFrame(vf)) = &value.union {
+                        if !conn.video_ack_required {
                             video_service::notify_video_frame_fetched(vf.display as usize, id, Some(instant.into()));
                         }
+                        lp_stat_frames = lp_stat_frames.saturating_add(1);
                     }
+                    lp_stat_bytes = lp_stat_bytes.saturating_add(lp_msg_wire_size(value.as_ref()));
                     if let Err(err) = conn.stream.send(&value as &Message).await {
                         conn.on_close(&err.to_string(), true).await;
                         break;
@@ -1226,6 +1238,7 @@ impl Connection<'_> {
                     }
 
                     let msg: &Message = &msg;
+                    lp_stat_bytes = lp_stat_bytes.saturating_add(lp_msg_wire_size(msg));
                     if let Err(err) = conn.stream.send(msg).await {
                         conn.on_close(&err.to_string(), true).await;
                         break;
@@ -1290,6 +1303,22 @@ impl Connection<'_> {
                     conn.file_remove_log_control.on_timer().drain(..).map(|x| conn.send_to_cm(x)).count();
                     #[cfg(feature = "hwcodec")]
                     conn.update_supported_encoding();
+                    // LP Remote: report live stats (rate / fps / delay / resolution) to the connection manager.
+                    if conn.authorized && conn.is_remote() {
+                        let (width, height) = super::display_service::get_sync_displays()
+                            .get(conn.display_idx)
+                            .map(|d| (d.width.max(0) as u32, d.height.max(0) as u32))
+                            .unwrap_or((0, 0));
+                        conn.send_to_cm(ipc::Data::ClientStats {
+                            fps: lp_stat_frames,
+                            bitrate: lp_stat_bytes.min(u32::MAX as u64) as u32,
+                            delay: conn.network_delay,
+                            width,
+                            height,
+                        });
+                    }
+                    lp_stat_frames = 0;
+                    lp_stat_bytes = 0;
                 }
                 _ = test_delay_timer.tick() => {
                     if last_recv_time.elapsed() >= SEC30 {
