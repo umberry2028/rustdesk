@@ -30,6 +30,8 @@ class _LpDeviceListState extends State<LpDeviceList> {
   Timer? _onlineTimer;
   Peers? _peersModel;
   String _lastPeerIds = '';
+  Map<String, String> _aliases = {};
+  int _aliasTick = 0;
 
   @override
   void initState() {
@@ -43,6 +45,7 @@ class _LpDeviceListState extends State<LpDeviceList> {
         gFFI.groupModel.pull(force: false);
       }
       _queryOnlines();
+      _refreshAliases();
       lpEnsureDevicePassword();
     });
   }
@@ -60,8 +63,59 @@ class _LpDeviceListState extends State<LpDeviceList> {
   void _queryOnlines() {
     if (!mounted || !gFFI.userModel.isLogin) return;
     final ids = gFFI.groupModel.peers.map((e) => e.id).toList(growable: false);
-    if (ids.isEmpty) return;
-    bind.queryOnlines(ids: ids);
+    if (ids.isNotEmpty) {
+      bind.queryOnlines(ids: ids);
+    }
+    // 每两轮（约 12 秒）同步一次服务端备注名，保证多设备备注一致
+    _aliasTick++;
+    if (_aliasTick % 2 == 0) {
+      _refreshAliases();
+    }
+  }
+
+  Future<void> _refreshAliases() async {
+    if (!mounted || !gFFI.userModel.isLogin) return;
+    final map = await lpFetchPeerAliases();
+    if (map == null || !mounted) return;
+    // 服务端备注被清空的设备，本机同步清掉（仅当本机别名等于旧的服务端备注时）
+    final removed = _aliases.keys.where((id) => !map.containsKey(id)).toList();
+    for (final id in removed) {
+      try {
+        final local = bind.mainGetPeerOptionSync(id: id, key: 'alias');
+        if (local.isNotEmpty && local == _aliases[id]) {
+          bind.mainSetPeerAlias(id: id, alias: '');
+        }
+      } catch (_) {}
+    }
+    final changed = map.length != _aliases.length ||
+        map.entries.any((e) => _aliases[e.key] != e.value);
+    if (changed) {
+      setState(() {
+        _aliases = map;
+      });
+    }
+    // 把服务端备注写回本机别名，让传统列表/收藏等视图也一致
+    map.forEach((id, alias) {
+      try {
+        final local = bind.mainGetPeerOptionSync(id: id, key: 'alias');
+        if (local != alias) {
+          bind.mainSetPeerAlias(id: id, alias: alias);
+        }
+      } catch (_) {}
+    });
+  }
+
+  void _onAliasChanged(String id, String alias) {
+    if (!mounted) return;
+    final next = Map<String, String>.from(_aliases);
+    if (alias.isEmpty) {
+      next.remove(id);
+    } else {
+      next[id] = alias;
+    }
+    setState(() {
+      _aliases = next;
+    });
   }
 
   @override
@@ -170,7 +224,11 @@ class _LpDeviceListState extends State<LpDeviceList> {
           endIndent: 16,
           color: divider,
         ),
-        itemBuilder: (context, index) => _LpDeviceRow(peer: peers[index]),
+        itemBuilder: (context, index) => _LpDeviceRow(
+          peer: peers[index],
+          serverAlias: _aliases[peers[index].id] ?? '',
+          onAliasChanged: _onAliasChanged,
+        ),
       );
     });
   }
@@ -178,8 +236,15 @@ class _LpDeviceListState extends State<LpDeviceList> {
 
 class _LpDeviceRow extends StatefulWidget {
   final Peer peer;
+  final String serverAlias;
+  final void Function(String id, String alias)? onAliasChanged;
 
-  const _LpDeviceRow({Key? key, required this.peer}) : super(key: key);
+  const _LpDeviceRow(
+      {Key? key,
+      required this.peer,
+      this.serverAlias = '',
+      this.onAliasChanged})
+      : super(key: key);
 
   @override
   State<_LpDeviceRow> createState() => _LpDeviceRowState();
@@ -199,11 +264,11 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
   @override
   void didUpdateWidget(covariant _LpDeviceRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.peer.id != widget.peer.id) {
+    if (oldWidget.peer.id != widget.peer.id ||
+        oldWidget.serverAlias != widget.serverAlias) {
       _loadAlias();
     }
   }
-
   void _loadAlias() {
     try {
       _alias = bind.mainGetPeerOptionSync(id: peer.id, key: 'alias');
@@ -226,6 +291,7 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
         // 同步到服务端（全账号生效），再刷新列表让其他设备也看到新名字
         final ok = await lpSyncPeerAlias(peer.id, newName);
         if (ok) {
+          widget.onAliasChanged?.call(peer.id, newName);
           gFFI.groupModel.pull(force: true);
         }
       },
@@ -281,6 +347,7 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
   }
 
   String _displayName() {
+    if (widget.serverAlias.isNotEmpty) return widget.serverAlias;
     if (_alias.isNotEmpty) return _alias;
     if (peer.alias.isNotEmpty) return peer.alias;
     if (peer.hostname.isNotEmpty) return peer.hostname;

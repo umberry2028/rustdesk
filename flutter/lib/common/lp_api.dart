@@ -40,6 +40,27 @@ Future<String> lpFetchPeerPassword(String id) async {
   return '';
 }
 
+/// 从服务端获取账号名下所有设备的备注名（id -> alias），实现多设备备注同步。
+/// 请求失败返回 null（调用方保留旧数据），成功但没有备注返回空 Map。
+Future<Map<String, String>?> lpFetchPeerAliases() async {
+  try {
+    final base = await _lpApiBase();
+    final resp = await http
+        .get(Uri.parse('$base/lp/peer/aliases'), headers: _authHeaders())
+        .timeout(const Duration(seconds: 4));
+    if (resp.statusCode != 200) return null;
+    final data = json.decode(utf8.decode(resp.bodyBytes));
+    if (data is Map && data['aliases'] is Map) {
+      final out = <String, String>{};
+      (data['aliases'] as Map).forEach((k, v) {
+        if (k is String && v is String && v.isNotEmpty) out[k] = v;
+      });
+      return out;
+    }
+  } catch (_) {}
+  return null;
+}
+
 String lpGenerateDevicePassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
   final rnd = Random.secure();

@@ -926,7 +926,8 @@ jobs:
             ./SignOutput/rustdesk-*.exe
 
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
+    # LP Remote: iOS 改由独立工作流 lp-ios.yml 构建（GitHub 托管 macOS runner 长期容量不足，避免阻塞 Windows/Android 出包）
+    if: ${{ inputs.upload-artifact && false }}
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
