@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -46,6 +47,22 @@ String lpGenerateDevicePassword() {
 }
 
 bool _lpPasswordChecked = false;
+Timer? _lpPasswordRetryTimer;
+int _lpPasswordRetryAttempt = 0;
+
+/// 上传失败（例如刚安装时服务端还没登记设备、网络未就绪）时按退避自动重试，
+/// 避免必须重启客户端才会重新登记密码。
+void _lpSchedulePasswordRetry() {
+  if (_lpPasswordRetryTimer != null) return;
+  const delays = [3, 6, 10, 15, 20, 30, 30, 60, 60, 60, 120, 120];
+  if (_lpPasswordRetryAttempt >= delays.length) return;
+  final seconds = delays[_lpPasswordRetryAttempt];
+  _lpPasswordRetryAttempt++;
+  _lpPasswordRetryTimer = Timer(Duration(seconds: seconds), () {
+    _lpPasswordRetryTimer = null;
+    lpEnsureDevicePassword();
+  });
+}
 
 /// 每台设备首次运行时把统一密码替换成独立随机密码，并登记到服务端。
 /// 之后所有登录同一账号的设备连接它时都会自动取用这个独立密码。
@@ -54,15 +71,20 @@ Future<void> lpEnsureDevicePassword() async {
   _lpPasswordChecked = true;
   try {
     final myId = await bind.mainGetMyId();
-    if (myId.isEmpty) return;
+    if (myId.isEmpty) {
+      _lpPasswordChecked = false;
+      _lpSchedulePasswordRetry();
+      return;
+    }
     var pwd = bind.mainGetLocalOption(key: 'lp_device_password');
     if (pwd.isEmpty || pwd == kLpLegacyPassword || pwd.length < 12) {
       final candidate = lpGenerateDevicePassword();
       final ok =
           await bind.mainSetPermanentPasswordWithResult(password: candidate);
       if (!ok) {
-        // 服务尚未就绪，下次启动再试
+        // 服务尚未就绪，稍后自动重试
         _lpPasswordChecked = false;
+        _lpSchedulePasswordRetry();
         return;
       }
       bind.mainSetLocalOption(key: 'lp_device_password', value: candidate);
@@ -72,9 +94,15 @@ Future<void> lpEnsureDevicePassword() async {
     final uploaded = await lpUploadDevicePassword(myId, uuid, pwd);
     if (!uploaded) {
       _lpPasswordChecked = false;
+      _lpSchedulePasswordRetry();
+    } else {
+      _lpPasswordRetryTimer?.cancel();
+      _lpPasswordRetryTimer = null;
+      _lpPasswordRetryAttempt = 0;
     }
   } catch (_) {
     _lpPasswordChecked = false;
+    _lpSchedulePasswordRetry();
   }
 }
 
