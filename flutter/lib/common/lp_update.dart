@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// LP Remote 客户端更新版本号：每次发布新包时 +1，并与服务器 /dl/latest.json 的 build 比较。
-const int kLpUpdateBuild = 10;
+const int kLpUpdateBuild = 11;
 
 /// 服务器上的更新清单（由发布脚本/人工维护）。
 const String kLpUpdateManifestUrl = 'https://rd.vectinfo.cn/dl/latest.json';
@@ -125,7 +125,7 @@ void _lpShowUpdateDialog(LpUpdateInfo info) {
           const SizedBox(height: 10),
           Text(
             isAndroid
-                ? '点击“立即更新”将下载安装包，并打开系统安装界面。'
+                ? '点击“立即更新”将在浏览器打开下载页面，下载完成后按提示安装。'
                 : (isIOS
                     ? '点击“立即更新”将打开下载页面；iOS 安装包未签名，需要用 AltStore / Sideloadly 重新签名安装。'
                     : '点击“立即更新”将下载安装程序并自动安装、重启（会弹出管理员权限确认）。'),
@@ -149,6 +149,12 @@ void _lpShowUpdateDialog(LpUpdateInfo info) {
 }
 
 void _lpStartUpdate(LpUpdateInfo info) {
+  if (isAndroid) {
+    // Android 主控版不再申请“安装未知应用”权限，改为在浏览器中下载安装包手动安装。
+    launchUrl(Uri.parse(info.url), mode: LaunchMode.externalApplication);
+    showToast('已打开下载页面，请下载后按提示安装');
+    return;
+  }
   gFFI.dialogManager.show((setState, close, context) {
     return CustomAlertDialog(
       title: Text('更新到 ${info.version}'),

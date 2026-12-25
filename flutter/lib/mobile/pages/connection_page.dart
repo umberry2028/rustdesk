@@ -102,12 +102,12 @@ class _ConnectionPageState extends State<ConnectionPage> {
     ).marginOnly(top: 2, left: 10, right: 10);
   }
 
-  /// LP Remote 首页：账号行 + 允许被控行 + 名下设备列表（点一下即连）。
+  /// LP Remote 首页：账号行 + 名下设备列表（点一下即连）。
+  /// Android 主控版已移除“允许被控”入口，手机只用于控制电脑。
   Widget _buildLpHome() {
     return Column(
       children: [
         _buildLpAccountRow(),
-        if (isAndroid && !bind.isOutgoingOnly()) _buildLpControllableRow(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
           child: Align(

@@ -334,15 +334,8 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "init_service" -> {
-                    Intent(activity, MainService::class.java).also {
-                        bindService(it, serviceConnection, Context.BIND_AUTO_CREATE)
-                    }
-                    if (MainService.isReady) {
-                        result.success(false)
-                        return@setMethodCallHandler
-                    }
-                    requestMediaProjection()
-                    result.success(true)
+                    // LP Remote Android 主控版：手机只用于控制电脑，不启动被控录屏服务。
+                    result.success(false)
                 }
                 "start_capture" -> {
                     mainService?.let {
