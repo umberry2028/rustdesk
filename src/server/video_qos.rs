@@ -423,6 +423,13 @@ impl VideoQoS {
         }
     }
 
+    /// LP Remote: drop the viewer's fixed frame rate cap and go back to adaptive FPS.
+    pub fn user_custom_fps_reset(&mut self, id: i32) {
+        if let Some(user) = self.users.get_mut(&id) {
+            user.custom_fps = None;
+        }
+    }
+
     pub fn user_auto_adjust_fps(&mut self, id: i32, fps: u32) {
         if fps < MIN_FPS || fps > MAX_FPS {
             return;

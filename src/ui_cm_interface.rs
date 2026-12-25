@@ -155,6 +155,8 @@ pub struct Client {
     pub delay: u32,
     pub width: u32,
     pub height: u32,
+    // 1 direct UDP (KCP), 2 direct TCP, 3 relay, 4 relay over WebSocket (443).
+    pub transport: u8,
     #[serde(skip)]
     #[cfg(not(any(target_os = "ios")))]
     tx: UnboundedSender<Data>,
@@ -276,6 +278,7 @@ impl<T: InvokeUiCM> ConnectionManager<T> {
             delay: 0,
             width: 0,
             height: 0,
+            transport: 0,
         };
         CLIENTS
             .write()
@@ -605,7 +608,14 @@ impl<T: InvokeUiCM> IpcTaskRunner<T> {
                                 Data::ChatMessage { text } => {
                                     self.cm.new_message(self.conn_id, text);
                                 }
-                                Data::ClientStats { fps, bitrate, delay, width, height } => {
+                                Data::ClientStats {
+                                    fps,
+                                    bitrate,
+                                    delay,
+                                    width,
+                                    height,
+                                    transport,
+                                } => {
                                     let client = {
                                         let mut clients = CLIENTS.write().unwrap();
                                         clients.get_mut(&self.conn_id).map(|c| {
@@ -614,6 +624,7 @@ impl<T: InvokeUiCM> IpcTaskRunner<T> {
                                             c.delay = delay;
                                             c.width = width;
                                             c.height = height;
+                                            c.transport = transport;
                                             c.clone()
                                         })
                                     };

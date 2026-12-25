@@ -19,10 +19,8 @@ use hbb_common::{
     log,
     protobuf::{Enum, Message as _},
     rendezvous_proto::*,
-    socket_client,
     sodiumoxide::crypto::{box_, sign},
     timeout, tokio,
-    websocket::{check_ws, is_ws_endpoint},
     ResultType, Stream,
 };
 use base::message_proto::*;
@@ -91,6 +89,9 @@ pub struct ConnectionMeta {
     pub control_permissions: Option<ControlPermissions>,
     pub controlled_context: Option<ControlledContext>,
     pub is_kcp: bool,
+    /// LP Remote: transport used by this connection, for display in the connection manager.
+    /// 0 unknown, 1 direct UDP (KCP), 2 direct TCP, 3 relay (TCP), 4 relay over WebSocket (443).
+    pub lp_transport: u8,
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -199,6 +200,8 @@ async fn accept_connection_(
         drop(slot);
         stream.set_nodelay(true).ok();
         let stream_addr = stream.local_addr()?;
+        let mut meta = meta;
+        meta.lp_transport = 2;
         create_tcp_connection(
             server,
             Stream::from(stream, stream_addr),
@@ -407,12 +410,12 @@ async fn create_relay_connection_(
 ) -> ResultType<()> {
     // The proxy's address family does not constrain the relay target.
     let relay_server = crate::check_port(relay_server, RELAY_PORT);
-    let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-    let mut stream = socket_client::connect_tcp(
-        socket_client::ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-        CONNECT_TIMEOUT,
-    )
-    .await?;
+    let mut stream = crate::client::lp_connect_relay_stream(&relay_server, ipv4).await?;
+    let lp_transport = if matches!(stream, Stream::WebSocket(_)) {
+        4
+    } else {
+        3
+    };
     let mut msg_out = RendezvousMessage::new();
     let licence_key = crate::get_key(true).await;
     msg_out.set_request_relay(RequestRelay {
@@ -421,6 +424,8 @@ async fn create_relay_connection_(
         ..Default::default()
     });
     stream.send(&msg_out).await?;
+    let mut meta = meta;
+    meta.lp_transport = lp_transport;
     create_tcp_connection(server, stream, peer_addr, secure, meta).await?;
     Ok(())
 }

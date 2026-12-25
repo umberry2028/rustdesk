@@ -1866,15 +1866,9 @@ impl Client {
         ipv4: bool,
     ) -> ResultType<Stream> {
         crate::common::check_relay_uuid(&uuid)?;
-        // The proxy's address family does not constrain the relay target.
-        let relay_server = check_port(relay_server, RELAY_PORT);
-        let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
-        let mut conn = connect_tcp(
-            ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
-            CONNECT_TIMEOUT,
-        )
-        .await
-        .with_context(|| "Failed to connect to relay server")?;
+        let mut conn = lp_connect_relay_stream(&relay_server, ipv4)
+            .await
+            .with_context(|| "Failed to connect to relay server")?;
         let mut msg_out = RendezvousMessage::new();
         msg_out.set_request_relay(RequestRelay {
             licence_key: key.to_owned(),
@@ -3604,21 +3598,28 @@ impl LoginConfigHandler {
     /// * `fps` - The given fps.
     /// * `save_config` - Save the config.
     pub fn set_custom_fps(&mut self, fps: i32, save_config: bool) -> Message {
+        // LP Remote: fps <= 0 means adaptive ("auto"); send -1 so the controlled side can tell it
+        // apart from an unset option (protobuf default 0) and clear the fixed cap.
         let mut misc = Misc::new();
         misc.set_option(OptionMessage {
-            custom_fps: fps,
+            custom_fps: if fps <= 0 { -1 } else { fps },
             ..Default::default()
         });
         let mut msg_out = Message::new();
         msg_out.set_misc(misc);
         if save_config {
             let mut config = self.load_config();
-            config
-                .options
-                .insert("custom-fps".to_owned(), fps.to_string());
+            config.options.insert(
+                "custom-fps".to_owned(),
+                if fps <= 0 {
+                    "0".to_owned()
+                } else {
+                    fps.to_string()
+                },
+            );
             self.save_config(config);
         }
-        *self.custom_fps.lock().unwrap() = Some(fps as _);
+        *self.custom_fps.lock().unwrap() = Some(fps.max(0) as _);
         msg_out
     }
 
@@ -5828,6 +5829,83 @@ mod webrtc_race_tests {
             assert_eq!(err.to_string(), "Remote desktop is offline");
         }
     }
+}
+
+/// LP Remote: connect to the relay server, falling back to the WebSocket relay on 443
+/// (`/ws/relay` behind nginx) when the native relay port (21117) is unreachable, so that
+/// networks which only allow HTTPS egress can still fall back to relay.
+pub(crate) async fn lp_connect_relay_stream(
+    relay_server: &str,
+    ipv4: bool,
+) -> ResultType<Stream> {
+    let relay_server = check_port(relay_server, RELAY_PORT);
+    let use_ws_proxy = Config::is_proxy() && is_ws_endpoint(&check_ws(&relay_server));
+    // The native relay port is normally reachable within a moment; don't keep the user waiting
+    // the full CONNECT_TIMEOUT before trying the 443 fallback on restricted networks.
+    let native_timeout = CONNECT_TIMEOUT.min(4_000);
+    match connect_tcp(
+        ipv4_to_ipv6(relay_server, ipv4 || use_ws_proxy),
+        native_timeout,
+    )
+    .await
+    {
+        Ok(s) => Ok(s),
+        Err(err) => {
+            if let Some(url) = lp_relay_ws_url() {
+                log::info!(
+                    "LP relay: native connect failed ({}), trying websocket {}",
+                    err,
+                    url
+                );
+                match hbb_common::websocket::WsFramedStream::new(url.clone(), None, CONNECT_TIMEOUT)
+                    .await
+                {
+                    Ok(s) => Ok(Stream::WebSocket(s)),
+                    Err(e) => {
+                        log::warn!("LP relay: websocket fallback {} failed: {}", url, e);
+                        Err(err)
+                    }
+                }
+            } else {
+                Err(err)
+            }
+        }
+    }
+}
+
+/// LP Remote: build the WebSocket relay URL (`wss://<server>/ws/relay`) from the configured
+/// rendezvous server. Returns None for bare IP servers, which have no TLS reverse proxy.
+fn lp_relay_ws_url() -> Option<String> {
+    let server = Config::get_rendezvous_server();
+    if server.is_empty() {
+        return None;
+    }
+    let server = server.split("://").last().unwrap_or(&server);
+    let host = if server.starts_with('[') {
+        server
+            .split(']')
+            .next()
+            .map(|h| format!("{}]", h))
+            .unwrap_or_else(|| server.to_owned())
+    } else {
+        server.split(':').next().unwrap_or(server).to_owned()
+    };
+    if host.is_empty() || host.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    let port = Config::get_option("websocket-port");
+    let port = port
+        .parse::<u16>()
+        .ok()
+        .filter(|p| *p > 0)
+        .map(|p| format!(":{}", p))
+        .unwrap_or_default();
+    let scheme = if Config::get_option("api-server").starts_with("http://") {
+        "ws"
+    } else {
+        "wss"
+    };
+    Some(format!("{}://{}{}/ws/relay", scheme, host, port))
 }
 
 #[cfg(test)]

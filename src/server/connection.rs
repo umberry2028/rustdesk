@@ -421,6 +421,8 @@ pub struct Connection<'a> {
     control_permissions: Option<ControlPermissions>,
     last_test_delay: Option<Instant>,
     network_delay: u32,
+    // LP Remote: transport kind for the connection manager (1 UDP, 2 TCP, 3 relay, 4 relay ws).
+    lp_transport: u8,
     lock_after_session_end: bool,
     show_remote_cursor: bool,
     // by peer
@@ -598,6 +600,7 @@ impl Connection<'_> {
             control_permissions,
             controlled_context,
             is_kcp,
+            lp_transport,
         } = meta;
         // Android is not supported yet, so we always set control_permissions to None.
         #[cfg(target_os = "android")]
@@ -668,6 +671,7 @@ impl Connection<'_> {
             control_permissions,
             last_test_delay: None,
             network_delay: 0,
+            lp_transport,
             lock_after_session_end: false,
             show_remote_cursor: false,
             follow_remote_cursor: false,
@@ -1315,6 +1319,7 @@ impl Connection<'_> {
                             delay: conn.network_delay,
                             width,
                             height,
+                            transport: conn.lp_transport,
                         });
                     }
                     lp_stat_frames = 0;
@@ -5178,6 +5183,12 @@ impl Connection<'_> {
                 .lock()
                 .unwrap()
                 .user_custom_fps(self.inner.id(), o.custom_fps as _);
+        } else if o.custom_fps < 0 {
+            // LP Remote: negative value resets to adaptive FPS (0 is the protobuf default).
+            video_service::VIDEO_QOS
+                .lock()
+                .unwrap()
+                .user_custom_fps_reset(self.inner.id());
         }
         if let Some(q) = o.supported_decoding.clone().take() {
             scrap::codec::Encoder::update(scrap::codec::EncodingUpdate::Update(self.inner.id(), q));

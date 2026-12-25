@@ -890,6 +890,36 @@ Future<List<TRadioMenu<String>>> toolbarImageQuality(
   ], ownedActionIds: _kToolbarImageQualityActionIds);
 }
 
+Future<List<TRadioMenu<String>>> toolbarFrameRate(
+    BuildContext context, String id, FFI ffi) async {
+  final raw =
+      await bind.sessionGetOption(sessionId: ffi.sessionId, arg: 'custom-fps');
+  final fps = int.tryParse(raw ?? '') ?? 0;
+  const presets = <int>[30, 60, 90, 120, 144];
+  final groupValue =
+      fps <= 0 ? '0' : (presets.contains(fps) ? '$fps' : 'custom');
+  onChanged(String? value) async {
+    if (value == null) return;
+    if (value == 'custom') {
+      customImageQualityDialog(ffi.sessionId, id, ffi);
+      return;
+    }
+    await bind.sessionSetCustomFps(
+        sessionId: ffi.sessionId, fps: int.tryParse(value) ?? 0);
+  }
+
+  TRadioMenu<String> radio(String label, String value) => TRadioMenu<String>(
+      child: Text(label),
+      value: value,
+      groupValue: groupValue,
+      onChanged: onChanged);
+  return [
+    radio(translate('Auto'), '0'),
+    for (final v in presets) radio('$v fps', '$v'),
+    radio(translate('Custom'), 'custom'),
+  ];
+}
+
 Future<List<TRadioMenu<String>>> toolbarCodec(
     BuildContext context, String id, FFI ffi) async {
   final sessionId = ffi.sessionId;

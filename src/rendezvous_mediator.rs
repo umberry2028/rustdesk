@@ -1471,7 +1471,10 @@ async fn direct_server(server: ServerPtr) {
                             hbb_common::Stream::from(stream, local_addr),
                             addr,
                             false,
-                            ConnectionMeta::default(), // Direct connections don't have server-side user context.
+                            ConnectionMeta {
+                                lp_transport: 2,
+                                ..Default::default()
+                            }, // Direct connections don't have server-side user context.
                         )
                         .await
                     );
@@ -1561,6 +1564,7 @@ async fn udp_nat_listen(
         // layer's own limits apply to it, so the place goes back for the next punch.
         drop(slot);
         meta.is_kcp = true;
+        meta.lp_transport = 1;
         crate::server::create_tcp_connection(server, stream.1, peer_addr_v4, true, meta).await?;
         Ok(())
     };
@@ -1614,6 +1618,8 @@ async fn punch_tcp_until_connected(
     meta: ConnectionMeta,
     slot: PunchSlot,
 ) {
+    let mut meta = meta;
+    meta.lp_transport = 2;
     use hbb_common::tcp::new_listener;
     // Shadows the module's `std::time::Instant`: the deadline is held against tokio's sleeps and
     // timeouts, so it runs on their clock.

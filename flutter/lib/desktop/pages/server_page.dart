@@ -648,6 +648,31 @@ class _CmStatsBoard extends StatelessWidget {
     return '$bytesPerSecond B/s';
   }
 
+  static String _transportLabel(int transport) {
+    switch (transport) {
+      case 1:
+        return '直连 · UDP';
+      case 2:
+        return '直连 · TCP';
+      case 3:
+        return '中继';
+      case 4:
+        return '中继 · 443';
+      default:
+        return '-';
+    }
+  }
+
+  static Color _transportColor(int transport) {
+    if (transport == 1 || transport == 2) {
+      return const Color(0xFF16A34A);
+    }
+    if (transport == 3 || transport == 4) {
+      return const Color(0xFFD97706);
+    }
+    return const Color(0xFF8A90A0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Get.isDarkMode;
@@ -662,7 +687,7 @@ class _CmStatsBoard extends StatelessWidget {
       ['延迟', '${client.delay} ms'],
       ['分辨率', resolution],
     ];
-    Widget cell(List<String> item) => Expanded(
+    Widget cell(List<String> item, {Color? color}) => Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -679,7 +704,7 @@ class _CmStatsBoard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: valueColor,
+                  color: color ?? valueColor,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -703,6 +728,13 @@ class _CmStatsBoard extends StatelessWidget {
           Row(children: [cell(items[0]), cell(items[1])]),
           const SizedBox(height: 10),
           Row(children: [cell(items[2]), cell(items[3])]),
+          const SizedBox(height: 10),
+          Row(children: [
+            cell(
+              ['连接方式', _transportLabel(client.transport)],
+              color: _transportColor(client.transport),
+            ),
+          ]),
         ],
       ),
     );

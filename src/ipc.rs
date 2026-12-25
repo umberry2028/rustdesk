@@ -450,6 +450,8 @@ pub enum Data {
         delay: u32,
         width: u32,
         height: u32,
+        // 1 direct UDP (KCP), 2 direct TCP, 3 relay, 4 relay over WebSocket (443).
+        transport: u8,
     },
     // CM-side file reading responses (Windows only)
     // These are sent from CM back to Connection when CM handles file reading

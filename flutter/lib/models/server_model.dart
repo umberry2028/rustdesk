@@ -789,6 +789,7 @@ class ServerModel with ChangeNotifier {
         target.delay = client.delay;
         target.width = client.width;
         target.height = client.height;
+        target.transport = client.transport;
         notifyListeners();
       }
     } catch (e) {
@@ -853,6 +854,7 @@ class Client {
   int delay = 0; // ms
   int width = 0;
   int height = 0;
+  int transport = 0; // 1 direct UDP, 2 direct TCP, 3 relay, 4 relay over 443 (ws)
 
   RxInt unreadChatMessageCount = 0.obs;
 
@@ -887,6 +889,7 @@ class Client {
     delay = json['delay'] ?? 0;
     width = json['width'] ?? 0;
     height = json['height'] ?? 0;
+    transport = json['transport'] ?? 0;
   }
 
   Map<String, dynamic> toJson() {
@@ -917,6 +920,7 @@ class Client {
     data['delay'] = delay;
     data['width'] = width;
     data['height'] = height;
+    data['transport'] = transport;
     return data;
   }
 
