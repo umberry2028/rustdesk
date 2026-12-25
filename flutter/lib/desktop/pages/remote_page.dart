@@ -181,9 +181,12 @@ class _RemotePageState extends State<RemotePage>
             toolbarState: widget.toolbarState);
         registerToolbarShortcuts(context, widget.id, _ffi);
       }
-      // LP Remote: 会话就绪后应用默认画质，并自动匹配远程分辨率（桌面端）。
-      if (isDesktop && !isWeb) {
+      // LP Remote: 会话就绪后应用默认画质（桌面端与移动端都生效），桌面端再开启真彩与自动匹配分辨率。
+      if (!isWeb) {
         _lpApplyDefaultQuality();
+      }
+      if (isDesktop && !isWeb) {
+        _lpApplyTrueColor();
         _lpScheduleAutoFitResolution(delay: const Duration(milliseconds: 1500));
       }
     });
@@ -676,7 +679,7 @@ class _RemotePageState extends State<RemotePage>
   // 设置页里选的“默认画质”对已存在的老设备也生效；未设置时把老配置里的
   // balanced 升级为 best，避免细字体发虚。
   Future<void> _lpApplyDefaultQuality() async {
-    if (_lpQualityApplied || !isDesktop || isWeb) return;
+    if (_lpQualityApplied || isWeb) return;
     _lpQualityApplied = true;
     try {
       final cur = await bind.sessionGetImageQuality(sessionId: sessionId) ?? '';
@@ -693,6 +696,33 @@ class _RemotePageState extends State<RemotePage>
       }
     } catch (e) {
       debugPrint('LP apply default image quality failed: $e');
+    }
+  }
+
+  // ---------------- LP Remote: 真彩 4:4:4 ----------------
+  // 远程画面默认是 4:2:0 色度采样，文字边缘容易出现彩色毛边。桌面端在协商为 VP9/AV1
+  // 软件编码时自动切到 4:4:4（True color），文字锐利无彩边；硬件 H.264/H.265 不支持时自动跳过。
+  bool _lpTrueColorApplied = false;
+
+  Future<void> _lpApplyTrueColor() async {
+    if (_lpTrueColorApplied || !isDesktop || isWeb) return;
+    _lpTrueColorApplied = true;
+    try {
+      for (var i = 0; i < 6; i++) {
+        await Future.delayed(const Duration(seconds: 1));
+        final codec = _ffi.qualityMonitorModel.data.codecFormat ?? '';
+        if (codec.isEmpty) continue;
+        if (codec != 'VP9' && codec != 'AV1') return;
+        final enabled = bind.sessionGetToggleOptionSync(
+            sessionId: sessionId, arg: 'i444');
+        if (enabled) return;
+        await bind.sessionToggleOption(sessionId: sessionId, value: 'i444');
+        bind.sessionChangePreferCodec(sessionId: sessionId);
+        debugPrint('LP enable true color 4:4:4 on $codec');
+        return;
+      }
+    } catch (e) {
+      debugPrint('LP enable true color failed: $e');
     }
   }
 
@@ -1443,8 +1473,8 @@ class _ImagePaintState extends State<ImagePaint> {
           child: _trackCursorDisplay(
             Obx(() => Texture(
                   textureId: textureId.value,
-                  filterQuality:
-                      isViewOriginal ? FilterQuality.none : FilterQuality.low,
+                  // LP Remote: 统一使用双三次采样，避免缩放/原始比例下的锯齿与彩边。
+                  filterQuality: FilterQuality.high,
                 )),
             displays[i],
           ),

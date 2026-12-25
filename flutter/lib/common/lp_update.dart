@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// LP Remote 客户端更新版本号：每次发布新包时 +1，并与服务器 /dl/latest.json 的 build 比较。
-const int kLpUpdateBuild = 11;
+const int kLpUpdateBuild = 12;
 
 /// 服务器上的更新清单（由发布脚本/人工维护）。
 const String kLpUpdateManifestUrl = 'https://rd.vectinfo.cn/dl/latest.json';

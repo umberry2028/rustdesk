@@ -198,100 +198,197 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildJLayout(BuildContext context) {
-    // LP Remote 极简首页：顶栏（标题 + 账号 + 刷新 + 设置）+ 设备列表。
-    // 去掉了左侧深色栏、设备代码输入框、装饰图标等所有多余元素。
+    // LP Remote 极简首页：淡灰背景 + 顶栏（标题/统计/账号/刷新/设置）+ 设备卡片列表。
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
     final subColor =
-        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6) ??
+        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.62) ??
             Colors.grey;
-    final divider = Theme.of(context).dividerColor.withOpacity(0.6);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          height: 52,
-          padding: const EdgeInsets.only(left: 20, right: 8),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: divider, width: 1)),
-          ),
-          child: Row(
-            children: [
-              Text('设备',
-                  style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: textColor)),
-              const Spacer(),
-              Obx(() {
-                if (!gFFI.userModel.isLogin) {
-                  return TextButton(
-                    onPressed: () => loginDialog(),
-                    child:
-                        const Text('登录账号', style: TextStyle(fontSize: 13)),
-                  );
-                }
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.person_outline, size: 16, color: subColor),
-                    const SizedBox(width: 4),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 140),
-                      child: Text(
-                        gFFI.userModel.displayNameOrUserName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: textColor),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () async {
-                        await gFFI.userModel.logOut();
-                      },
-                      child: const Text('退出', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                );
-              }),
-              IconButton(
-                tooltip: '刷新',
-                icon: Icon(Icons.refresh, size: 19, color: subColor),
-                splashRadius: 18,
-                onPressed: () {
-                  if (gFFI.userModel.isLogin) {
-                    gFFI.groupModel.pull(force: true);
-                  }
-                },
+    final bgColor = dark ? const Color(0xFF0F1216) : const Color(0xFFF5F6F8);
+    final pillBg = dark ? const Color(0xFF1A2029) : Colors.white;
+    final pillBorder = dark ? const Color(0xFF262E3A) : const Color(0xFFE7EBF2);
+    Widget iconBtn(
+        {required IconData icon,
+        required String tip,
+        required VoidCallback onTap}) {
+      return Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Tooltip(
+          message: tip,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: pillBg,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: pillBorder),
               ),
-              IconButton(
-                tooltip: '设置',
-                icon: Icon(Icons.settings_outlined, size: 19, color: subColor),
-                splashRadius: 18,
-                onPressed: () {
-                  if (DesktopSettingPage.tabKeys.isNotEmpty) {
-                    DesktopSettingPage.switch2page(
-                        DesktopSettingPage.tabKeys[0]);
-                  }
-                },
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: LpDeviceList(padding: EdgeInsets.symmetric(vertical: 8)),
-              ),
+              child: Icon(icon, size: 18, color: subColor),
             ),
           ),
         ),
-      ],
+      );
+    }
+
+    return Container(
+      color: bgColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 70,
+            padding: const EdgeInsets.only(left: 24, right: 18),
+            child: Row(
+              children: [
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('设备',
+                        style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                            color: textColor)),
+                    const SizedBox(height: 3),
+                    ListenableBuilder(
+                      listenable: gFFI.groupModel.peersModel,
+                      builder: (context, _) {
+                        final peers = gFFI.groupModel.peers;
+                        final online = peers.where((e) => e.online).length;
+                        return Text(
+                          gFFI.userModel.isLogin
+                              ? '共 ${peers.length} 台设备 · $online 台在线'
+                              : '登录账号后同步名下设备',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: subColor,
+                              letterSpacing: 0.2),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Obx(() {
+                  if (!gFFI.userModel.isLogin) {
+                    return FilledButton(
+                      onPressed: () => loginDialog(),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20)),
+                      ),
+                      child: const Text('登录账号',
+                          style: TextStyle(fontSize: 13)),
+                    );
+                  }
+                  return Container(
+                    height: 36,
+                    padding: const EdgeInsets.only(left: 4, right: 4),
+                    decoration: BoxDecoration(
+                      color: pillBg,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: pillBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEAF1FF),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            _lpInitial(gFFI.userModel.displayNameOrUserName),
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF2F6BFF)),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 130),
+                          child: Text(
+                            gFFI.userModel.displayNameOrUserName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: textColor),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        InkWell(
+                          onTap: () async {
+                            await gFFI.userModel.logOut();
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 6),
+                            child: Text('退出',
+                                style: TextStyle(
+                                    fontSize: 12, color: subColor)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                iconBtn(
+                  icon: Icons.refresh_rounded,
+                  tip: '刷新',
+                  onTap: () {
+                    if (gFFI.userModel.isLogin) {
+                      gFFI.groupModel.pull(force: true);
+                    }
+                  },
+                ),
+                iconBtn(
+                  icon: Icons.settings_outlined,
+                  tip: '设置',
+                  onTap: () {
+                    if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                      DesktopSettingPage.switch2page(
+                          DesktopSettingPage.tabKeys[0]);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 4, 20, 16),
+                  child:
+                      LpDeviceList(padding: EdgeInsets.symmetric(vertical: 4)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  String _lpInitial(String name) {
+    final s = name.trim();
+    if (s.isEmpty) return 'L';
+    return s.substring(0, 1).toUpperCase();
   }
 
   Widget _jAction(String label, VoidCallback onTap) => InkWell(

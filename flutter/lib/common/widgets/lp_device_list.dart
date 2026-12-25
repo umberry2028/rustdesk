@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -130,8 +131,9 @@ class _LpDeviceListState extends State<LpDeviceList> {
       required String title,
       String? hint,
       Widget? action}) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final subColor =
-        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6) ??
+        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.62) ??
             Colors.grey;
     return Center(
       child: Padding(
@@ -139,20 +141,34 @@ class _LpDeviceListState extends State<LpDeviceList> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: subColor),
-            const SizedBox(height: 12),
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF1B222D) : const Color(0xFFEEF3FF),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon,
+                  size: 30,
+                  color: dark
+                      ? const Color(0xFF7FA4FF)
+                      : const Color(0xFF2F6BFF)),
+            ),
+            const SizedBox(height: 16),
             Text(title,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600)),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2)),
             if (hint != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(hint,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, color: subColor, height: 1.5)),
+                  style: TextStyle(fontSize: 13, color: subColor, height: 1.6)),
             ],
             if (action != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               action,
             ],
           ],
@@ -213,15 +229,16 @@ class _LpDeviceListState extends State<LpDeviceList> {
           ),
         );
       }
-      final divider = Theme.of(context).dividerColor.withOpacity(0.5);
-      return ListView.separated(
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final divider = (dark ? Colors.white : Colors.black).withOpacity(0.06);
+      final list = ListView.separated(
         padding: widget.padding,
         itemCount: peers.length,
         separatorBuilder: (_, __) => Divider(
           height: 1,
           thickness: 1,
-          indent: 70,
-          endIndent: 16,
+          indent: 76,
+          endIndent: 18,
           color: divider,
         ),
         itemBuilder: (context, index) => _LpDeviceRow(
@@ -229,6 +246,26 @@ class _LpDeviceListState extends State<LpDeviceList> {
           serverAlias: _aliases[peers[index].id] ?? '',
           onAliasChanged: _onAliasChanged,
         ),
+      );
+      if (!isDesktop) return list;
+      // 电脑端：设备列表做成一张干净的白色卡片，页面底色为淡灰，层次更自然。
+      return Container(
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF161B23) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+              color: dark ? const Color(0xFF242C38) : const Color(0xFFE9EDF4)),
+          boxShadow: [
+            if (!dark)
+              BoxShadow(
+                color: const Color(0xFF0F172A).withOpacity(0.04),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: list,
       );
     });
   }
@@ -334,15 +371,30 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
   IconData _osIcon(String platform) {
     switch (platform) {
       case kPeerPlatformWindows:
-        return Icons.desktop_windows_outlined;
+        return Icons.desktop_windows_rounded;
       case kPeerPlatformAndroid:
-        return Icons.smartphone;
+        return Icons.smartphone_rounded;
       case kPeerPlatformMacOS:
-        return Icons.laptop_mac;
+        return Icons.laptop_mac_rounded;
       case kPeerPlatformLinux:
-        return Icons.computer;
+        return Icons.computer_rounded;
       default:
-        return Icons.devices_other;
+        return Icons.devices_other_rounded;
+    }
+  }
+
+  Color _osColor(String platform) {
+    switch (platform) {
+      case kPeerPlatformWindows:
+        return const Color(0xFF2F6BFF);
+      case kPeerPlatformAndroid:
+        return const Color(0xFF16A34A);
+      case kPeerPlatformMacOS:
+        return const Color(0xFF7C5CFF);
+      case kPeerPlatformLinux:
+        return const Color(0xFFEA8A1F);
+      default:
+        return const Color(0xFF64748B);
     }
   }
 
@@ -360,53 +412,52 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
     final subColor =
-        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6) ??
+        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.62) ??
             Colors.grey;
     final online = peer.online;
+    final osColor = _osColor(peer.platform);
+    final offlineColor =
+        dark ? const Color(0xFF6B7484) : const Color(0xFF9AA3B2);
+    final statusColor = online ? const Color(0xFF22C55E) : offlineColor;
+    final hPad = isDesktop ? 18.0 : 16.0;
+    final vPad = isDesktop ? 14.0 : 13.0;
+    final dotBorder = dark
+        ? const Color(0xFF161B23)
+        : (isDesktop ? Colors.white : Theme.of(context).scaffoldBackgroundColor);
     return InkWell(
       onTap: _onTap,
       onLongPress: _rename,
       onSecondaryTap: _rename,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
         child: Row(
           children: [
             Stack(
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: dark
-                        ? const Color(0xFF1E2633)
-                        : const Color(0xFFF1F4F8),
-                    borderRadius: BorderRadius.circular(10),
+                    color: osColor.withOpacity(dark ? 0.18 : 0.10),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
                     _osIcon(peer.platform),
-                    size: 20,
-                    color: dark
-                        ? Colors.white70
-                        : const Color(0xFF5B6577),
+                    size: 21,
+                    color: osColor,
                   ),
                 ),
                 Positioned(
                   right: -1,
                   bottom: -1,
                   child: Container(
-                    width: 11,
-                    height: 11,
+                    width: 12,
+                    height: 12,
                     decoration: BoxDecoration(
-                      color: online
-                          ? const Color(0xFF22C55E)
-                          : const Color(0xFFBFC6D1),
+                      color: statusColor,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color:
-                            dark ? const Color(0xFF121821) : Colors.white,
-                        width: 2,
-                      ),
+                      border: Border.all(color: dotBorder, width: 2),
                     ),
                   ),
                 ),
@@ -423,19 +474,50 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: isDesktop ? 15.5 : 16,
                       fontWeight: FontWeight.w600,
+                      letterSpacing: 0.1,
+                      height: 1.25,
                       color: textColor,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    formatID(peer.id),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: subColor,
-                      letterSpacing: 0.3,
-                    ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          formatID(peer.id),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: subColor,
+                            letterSpacing: 0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        width: 3,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: subColor.withOpacity(0.6),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        online ? '在线' : '离线',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: online
+                              ? const Color(0xFF16A34A)
+                              : offlineColor,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -444,13 +526,14 @@ class _LpDeviceRowState extends State<_LpDeviceRow> {
             IconButton(
               tooltip: '重命名',
               icon: Icon(Icons.edit_outlined,
-                  size: 18, color: subColor.withOpacity(0.75)),
+                  size: 17, color: subColor.withOpacity(0.7)),
               splashRadius: 18,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               onPressed: _rename,
             ),
-            Icon(Icons.chevron_right, size: 20, color: subColor.withOpacity(0.7)),
+            Icon(Icons.chevron_right_rounded,
+                size: 21, color: subColor.withOpacity(0.55)),
           ],
         ),
       ),

@@ -109,17 +109,34 @@ class _ConnectionPageState extends State<ConnectionPage> {
       children: [
         _buildLpAccountRow(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '我的设备',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: MyTheme.darkGray,
-                  letterSpacing: 0.5),
-            ),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+          child: Row(
+            children: [
+              Text(
+                '我的设备',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: MyTheme.darkGray,
+                    letterSpacing: 0.6),
+              ),
+              const Spacer(),
+              ListenableBuilder(
+                listenable: gFFI.groupModel.peersModel,
+                builder: (context, _) {
+                  if (!gFFI.userModel.isLogin) return const SizedBox.shrink();
+                  final peers = gFFI.groupModel.peers;
+                  final online = peers.where((e) => e.online).length;
+                  return Text(
+                    '${peers.length} 台 · $online 在线',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: MyTheme.darkGray.withOpacity(0.75),
+                        letterSpacing: 0.2),
+                  );
+                },
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -143,22 +160,59 @@ class _ConnectionPageState extends State<ConnectionPage> {
       final loggedIn = gFFI.userModel.isLogin;
       final textColor =
           Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
+      final name = gFFI.userModel.displayNameOrUserName;
+      final initial = name.trim().isEmpty
+          ? 'L'
+          : name.trim().substring(0, 1).toUpperCase();
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 6, 2),
+        padding: const EdgeInsets.fromLTRB(18, 10, 10, 2),
         child: Row(
           children: [
-            Icon(Icons.person_outline,
-                size: 18, color: loggedIn ? LpBrand.blue : MyTheme.darkGray),
-            const SizedBox(width: 8),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: loggedIn
+                    ? const Color(0xFFEAF1FF)
+                    : MyTheme.darkGray.withOpacity(0.12),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: loggedIn
+                  ? Text(
+                      initial,
+                      style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: LpBrand.blue),
+                    )
+                  : Icon(Icons.person_outline,
+                      size: 19, color: MyTheme.darkGray),
+            ),
+            const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                loggedIn ? gFFI.userModel.displayNameOrUserName : '未登录',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: loggedIn ? textColor : MyTheme.darkGray),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    loggedIn ? name : '未登录',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.1,
+                        color: loggedIn ? textColor : MyTheme.darkGray),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    loggedIn ? '已同步名下设备' : '登录后同步名下设备',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        color: MyTheme.darkGray.withOpacity(0.8)),
+                  ),
+                ],
               ),
             ),
             if (loggedIn)
@@ -166,15 +220,28 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 onPressed: () async {
                   await gFFI.userModel.logOut();
                 },
-                style: TextButton.styleFrom(foregroundColor: MyTheme.darkGray),
-                child: const Text('退出', style: TextStyle(fontSize: 13)),
+                style: TextButton.styleFrom(
+                  foregroundColor: MyTheme.darkGray,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('退出', style: TextStyle(fontSize: 12.5)),
               )
             else
               TextButton(
                 onPressed: () async {
                   await loginDialog();
                 },
-                child: const Text('登录账号', style: TextStyle(fontSize: 13)),
+                style: TextButton.styleFrom(
+                  foregroundColor: LpBrand.blue,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('登录账号',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               ),
           ],
         ),
