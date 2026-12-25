@@ -181,12 +181,12 @@ class _RemotePageState extends State<RemotePage>
             toolbarState: widget.toolbarState);
         registerToolbarShortcuts(context, widget.id, _ffi);
       }
-      // LP Remote: 会话就绪后应用默认画质（桌面端与移动端都生效），桌面端再开启真彩与自动匹配分辨率。
+      // LP Remote: 会话就绪后应用默认画质与真彩（桌面端与移动端都生效），桌面端再自动匹配分辨率。
       if (!isWeb) {
         _lpApplyDefaultQuality();
+        _lpApplyTrueColor();
       }
       if (isDesktop && !isWeb) {
-        _lpApplyTrueColor();
         _lpScheduleAutoFitResolution(delay: const Duration(milliseconds: 1500));
       }
     });
@@ -700,25 +700,49 @@ class _RemotePageState extends State<RemotePage>
   }
 
   // ---------------- LP Remote: 真彩 4:4:4 ----------------
-  // 远程画面默认是 4:2:0 色度采样，文字边缘容易出现彩色毛边。桌面端在协商为 VP9/AV1
-  // 软件编码时自动切到 4:4:4（True color），文字锐利无彩边；硬件 H.264/H.265 不支持时自动跳过。
+  // 远程画面默认是 4:2:0 色度采样，文字边缘容易出现彩色毛边。会话协商为 VP9/AV1
+  // 软件编码时自动切到 4:4:4（True color），文字锐利无彩边。
+  // 移动端默认硬件 H.264/H.265（只有 4:2:0），高清画质下自动改用 VP9 + 4:4:4；
+  // 用户手动指定了编码或选择“流畅”时尊重用户设置。桌面端保留硬件编码，仅软件编码时开启。
   bool _lpTrueColorApplied = false;
 
   Future<void> _lpApplyTrueColor() async {
-    if (_lpTrueColorApplied || !isDesktop || isWeb) return;
+    if (_lpTrueColorApplied || isWeb) return;
     _lpTrueColorApplied = true;
     try {
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 8; i++) {
         await Future.delayed(const Duration(seconds: 1));
         final codec = _ffi.qualityMonitorModel.data.codecFormat ?? '';
         if (codec.isEmpty) continue;
-        if (codec != 'VP9' && codec != 'AV1') return;
+        if (codec == 'VP9' || codec == 'AV1') {
+          final enabled = bind.sessionGetToggleOptionSync(
+              sessionId: sessionId, arg: 'i444');
+          if (enabled) return;
+          await bind.sessionToggleOption(sessionId: sessionId, value: 'i444');
+          bind.sessionChangePreferCodec(sessionId: sessionId);
+          debugPrint('LP enable true color 4:4:4 on $codec');
+          return;
+        }
+        // 硬件 H.264/H.265：桌面端跳过，移动端高清画质下切到 VP9 + 4:4:4。
+        if (isDesktop) return;
+        final pref = await bind.sessionGetOption(
+                sessionId: sessionId, arg: kOptionCodecPreference) ??
+            '';
+        if (pref.isNotEmpty && pref != 'auto') return;
+        final quality =
+            await bind.sessionGetImageQuality(sessionId: sessionId) ?? '';
+        if (quality == kRemoteImageQualityLow) return;
+        await bind.sessionPeerOption(
+            sessionId: sessionId,
+            name: kOptionCodecPreference,
+            value: 'vp9');
         final enabled = bind.sessionGetToggleOptionSync(
             sessionId: sessionId, arg: 'i444');
-        if (enabled) return;
-        await bind.sessionToggleOption(sessionId: sessionId, value: 'i444');
+        if (!enabled) {
+          await bind.sessionToggleOption(sessionId: sessionId, value: 'i444');
+        }
         bind.sessionChangePreferCodec(sessionId: sessionId);
-        debugPrint('LP enable true color 4:4:4 on $codec');
+        debugPrint('LP switch to VP9 + true color 4:4:4 (was $codec)');
         return;
       }
     } catch (e) {

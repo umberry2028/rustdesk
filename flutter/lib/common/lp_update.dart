@@ -12,10 +12,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// LP Remote 客户端更新版本号：每次发布新包时 +1，并与服务器 /dl/latest.json 的 build 比较。
-const int kLpUpdateBuild = 12;
+const int kLpUpdateBuild = 13;
 
 /// 服务器上的更新清单（由发布脚本/人工维护）。
-const String kLpUpdateManifestUrl = 'https://rd.vectinfo.cn/dl/latest.json';
+const String kLpUpdateManifestUrl = 'https://dl.vectinfo.cn/dl/latest.json';
 
 const String _kLpSkipUpdateBuild = 'lp_skip_update_build';
 const String _kLpUpdateChannel = 'mChannel';
@@ -280,7 +280,8 @@ class _LpUpdateProgressDialogState extends State<_LpUpdateProgressDialog> {
           _status = '下载完成，正在启动安装程序（如出现管理员确认请点“是”）...';
         });
         // 安装程序是静默模式，会先结束本进程再覆盖安装，不会自己重新打开界面；
-        // 所以先起一个独立的 cmd 脚本：等安装进程出现并退出后重新启动新版程序。
+        // 所以先起一个独立的隐藏脚本：等安装进程出现并退出后重新启动新版程序。
+        // 用 wscript 以隐藏方式运行批处理，避免弹出黑色 cmd 窗口。
         final exePath = Platform.resolvedExecutable;
         final setupName = file.uri.pathSegments.last;
         final bat = File(
@@ -300,13 +301,18 @@ class _LpUpdateProgressDialogState extends State<_LpUpdateProgressDialog> {
             'if not errorlevel 1 goto waitgone\r\n'
             ':launch\r\n'
             'start "" "$exePath"\r\n');
-        await Process.start('cmd.exe', ['/c', 'call', bat.path],
+        final vbs = File(
+            '${file.parent.path}${Platform.pathSeparator}lp_update_relaunch.vbs');
+        final batEsc = bat.path.replaceAll('"', '""');
+        await vbs.writeAsString('Set sh = CreateObject("WScript.Shell")\r\n'
+            'sh.Run "cmd /c ""$batEsc""", 0, False\r\n');
+        await Process.start('wscript.exe', ['//B', '//Nologo', vbs.path],
             mode: ProcessStartMode.detached);
         setState(() {
           _status = '正在安装，请在弹出的管理员确认中点“是”...';
         });
-        final proc = await Process.start(
-            file.path, ['/SILENT', '/CLOSEAPPLICATIONS', '/NORESTART']);
+        final proc = await Process.start(file.path,
+            ['/VERYSILENT', '/CLOSEAPPLICATIONS', '/NORESTART', '/SUPPRESSMSGBOXES']);
         final code = await proc.exitCode;
         // 安装成功时本进程会被安装程序结束，不会执行到这里。
         if (!mounted) return;
