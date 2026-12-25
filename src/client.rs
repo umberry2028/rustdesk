@@ -1466,10 +1466,15 @@ impl Client {
         // Each attempt carries whether its path is direct (4th field). TCP/UDP/IPv6 punch are
         // always direct; WebRTC is direct only when ICE nominated a non-TURN pair.
         let mut direct_futures = Vec::new();
+        let lp_udp_available = udp_socket_nat.is_some();
         if allow_tcp_punch {
             let fut = connect_tcp_local(peer, Some(local_addr), connect_timeout);
             direct_futures.push(
                 async move {
+                    // LP Remote: 优先 UDP 打洞；UDP 可用时让 TCP 稍晚启动作为兜底。
+                    if lp_udp_available {
+                        tokio::time::sleep(Duration::from_millis(300)).await;
+                    }
                     let conn = fut.await?;
                     Ok((conn, None, "TCP", true))
                 }

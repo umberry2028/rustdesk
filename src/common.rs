@@ -1345,10 +1345,12 @@ pub fn get_webrtc_enabled() -> bool {
 
 pub fn get_local_option(key: &str) -> String {
     let v = LocalConfig::get_option(key);
-    if key == keys::OPTION_ENABLE_UDP_PUNCH
-        || key == keys::OPTION_ENABLE_IPV6_PUNCH
-        || key == keys::OPTION_ENABLE_WEBRTC
-    {
+    // LP Remote: 自建服务器默认也开启 UDP 打洞（上游对非公共服务器默认关闭），
+    // 让直连优先走 UDP，失败时再回退 TCP 打洞/中继。
+    if key == keys::OPTION_ENABLE_UDP_PUNCH && v.is_empty() {
+        return "Y".to_owned();
+    }
+    if key == keys::OPTION_ENABLE_IPV6_PUNCH || key == keys::OPTION_ENABLE_WEBRTC {
         if v.is_empty() {
             if !is_public(&Config::get_rendezvous_server()) {
                 return "N".to_owned();
