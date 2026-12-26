@@ -74,7 +74,8 @@ class RemotePage extends StatefulWidget {
       this.loginMethod = '',
       this.password,
       this.isSharedPassword,
-      this.forceRelay})
+      this.forceRelay,
+      this.lpViewOnly = false})
       : super(key: key);
 
   final String id;
@@ -82,6 +83,9 @@ class RemotePage extends StatefulWidget {
   final String? password;
   final bool? isSharedPassword;
   final bool? forceRelay;
+
+  /// LP Remote：连接建立后自动进入“观看模式”（仅观看，不发送键鼠输入）。
+  final bool lpViewOnly;
 
   @override
   State<RemotePage> createState() => _RemotePageState(id);
@@ -148,6 +152,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     gFFI.imageModel.addCallbackOnFirstImage((String peerId) {
       gFFI.recordingModel
           .updateStatus(bind.sessionGetIsRecording(sessionId: gFFI.sessionId));
+      if (widget.lpViewOnly) {
+        _applyLpViewOnly();
+      }
       if (gFFI.recordingModel.start) {
         showToast(translate('Automatically record outgoing sessions'));
       }
@@ -182,6 +189,27 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     if (gFFI.ffiModel.pi.isSet.value) {
       _initWaylandKeyboardGateIfNeeded();
     }
+  }
+
+  Future<void> _applyLpViewOnly() async {
+    try {
+      final sid = gFFI.sessionId;
+      await bind.sessionToggleOption(
+          sessionId: sid, value: kOptionToggleViewOnly);
+      final vo = await bind.sessionGetToggleOption(
+          sessionId: sid, arg: kOptionToggleViewOnly);
+      final viewOnly = vo ?? true;
+      gFFI.ffiModel.setViewOnly(widget.id, viewOnly);
+      if (viewOnly) {
+        final cursor = await bind.sessionGetToggleOption(
+            sessionId: sid, arg: kOptionToggleShowMyCursor);
+        if (cursor != true) {
+          await bind.sessionToggleOption(
+              sessionId: sid, value: kOptionToggleShowMyCursor);
+        }
+        gFFI.ffiModel.setShowMyCursor(true);
+      }
+    } catch (_) {}
   }
 
   @override

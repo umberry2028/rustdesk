@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:http/http.dart' as http;
@@ -139,6 +140,95 @@ Future<bool> lpUploadDevicePassword(
           body: json.encode({'id': id, 'uuid': uuid, 'password': password}),
         )
         .timeout(const Duration(seconds: 4));
+    return resp.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// 上报本机硬件信息（主板/CPU/网卡/内存/系统/显卡），供其他设备在“设备信息”页查看。
+Future<bool> lpUploadSysinfo(
+    String id, String uuid, Map<String, dynamic> info) async {
+  try {
+    final base = await _lpApiBase();
+    final resp = await http
+        .post(
+          Uri.parse('$base/lp/device/sysinfo'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({'id': id, 'uuid': uuid, 'info': info}),
+        )
+        .timeout(const Duration(seconds: 6));
+    return resp.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// 获取某台设备的硬件信息。返回 {'info': {...}, 'basic': {...}}，失败返回 null。
+Future<Map<String, dynamic>?> lpFetchPeerSysinfo(String id) async {
+  try {
+    final base = await _lpApiBase();
+    final uri =
+        Uri.parse('$base/lp/peer/sysinfo?id=${Uri.encodeQueryComponent(id)}');
+    final resp =
+        await http.get(uri, headers: _authHeaders()).timeout(const Duration(seconds: 6));
+    if (resp.statusCode != 200) return null;
+    final data = json.decode(utf8.decode(resp.bodyBytes));
+    if (data is Map) {
+      return {
+        'info': data['info'] is Map ? data['info'] : <String, dynamic>{},
+        'basic': data['basic'] is Map ? data['basic'] : <String, dynamic>{},
+      };
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// 上传本机桌面封面图（JPEG/PNG/WebP 原始字节），失败返回 false。
+Future<bool> lpUploadCover(String id, String uuid, List<int> bytes) async {
+  try {
+    final base = await _lpApiBase();
+    final resp = await http
+        .post(
+          Uri.parse('$base/lp/device/cover'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode(
+              {'id': id, 'uuid': uuid, 'data': base64Encode(bytes)}),
+        )
+        .timeout(const Duration(seconds: 30));
+    return resp.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// 下载某台设备的封面图；没有封面或失败返回 null。
+Future<Uint8List?> lpFetchPeerCover(String id) async {
+  try {
+    final base = await _lpApiBase();
+    final uri =
+        Uri.parse('$base/lp/peer/cover?id=${Uri.encodeQueryComponent(id)}');
+    final resp = await http
+        .get(uri, headers: _authHeaders())
+        .timeout(const Duration(seconds: 8));
+    if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
+      return resp.bodyBytes;
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// 从账号设备列表移除某台设备（解除绑定）。
+Future<bool> lpRemovePeer(String id) async {
+  try {
+    final base = await _lpApiBase();
+    final resp = await http
+        .post(
+          Uri.parse('$base/lp/peer/remove'),
+          headers: _authHeaders(),
+          body: json.encode({'id': id}),
+        )
+        .timeout(const Duration(seconds: 6));
     return resp.statusCode == 200;
   } catch (_) {
     return false;

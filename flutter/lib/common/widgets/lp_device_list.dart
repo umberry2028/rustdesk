@@ -7,10 +7,13 @@ import 'package:get/get.dart';
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../consts.dart';
+import '../../lp_glass.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
 import '../lp_api.dart';
-import 'dialog.dart';
+import '../lp_device_profile.dart';
+import 'lp_device_detail.dart';
+import 'lp_peer_ui.dart';
 import 'login.dart';
 
 /// LP Remote：手机端已移除被控能力，Android 设备不再作为可连接设备展示。
@@ -20,7 +23,8 @@ List<Peer> lpVisiblePeers(Iterable<Peer> peers) => peers
     .toList(growable: false);
 
 /// LP Remote：极简设备列表（电脑端与手机端共用）。
-/// 一行一台设备：系统图标 + 在线状态圆点 + 设备名 + 设备代码，点一下直接连接。
+/// 默认展示“在线设备”分组（可折叠），右上角可切换“全部设备”；
+/// 卡片带封面图，点一下直接连接，点右侧箭头或长按进入设备详情页。
 class LpDeviceList extends StatefulWidget {
   final EdgeInsetsGeometry padding;
 
@@ -39,6 +43,8 @@ class _LpDeviceListState extends State<LpDeviceList> {
   String _lastPeerIds = '';
   Map<String, String> _aliases = {};
   int _aliasTick = 0;
+  bool _showAll = false;
+  bool _onlineExpanded = true;
 
   @override
   void initState() {
@@ -54,6 +60,8 @@ class _LpDeviceListState extends State<LpDeviceList> {
       _queryOnlines();
       _refreshAliases();
       lpEnsureDevicePassword();
+      // 稍等启动流程稳定后再采集并上报本机硬件信息与封面（仅 Windows 被控端）
+      Future.delayed(const Duration(seconds: 4), () => lpSyncDeviceProfile());
     });
   }
 
@@ -114,24 +122,69 @@ class _LpDeviceListState extends State<LpDeviceList> {
     });
   }
 
-  void _onAliasChanged(String id, String alias) {
-    if (!mounted) return;
-    final next = Map<String, String>.from(_aliases);
-    if (alias.isEmpty) {
-      next.remove(id);
-    } else {
-      next[id] = alias;
-    }
-    setState(() {
-      _aliases = next;
-    });
-  }
-
   @override
   void dispose() {
     _onlineTimer?.cancel();
     _peersModel?.removeListener(_onPeersChanged);
     super.dispose();
+  }
+
+  String _localAlias(String id) {
+    try {
+      return bind.mainGetPeerOptionSync(id: id, key: 'alias');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  String _displayName(Peer peer) {
+    return lpPeerDisplayName(peer,
+        serverAlias: _aliases[peer.id] ?? '', localAlias: _localAlias(peer.id));
+  }
+
+  Future<void> _openDetail(Peer peer) async {
+    final name = _displayName(peer);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => LpDeviceDetailPage(peerId: peer.id, initialName: name),
+      ),
+    );
+    if (!mounted) return;
+    _refreshAliases();
+    setState(() {});
+  }
+
+  Future<void> _connectPeer(Peer peer) async {
+    String myId = '';
+    try {
+      myId = await bind.mainGetMyId();
+    } catch (_) {}
+    if (myId.isNotEmpty && peer.id == myId) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          icon: const Icon(Icons.warning_amber_rounded,
+              color: Color(0xFFF59E0B), size: 34),
+          title: const Text('这是本机设备'),
+          content: const Text(
+            '不能连接本机自己，否则会出现画面递归或卡死。\n请选择其他设备。',
+            textAlign: TextAlign.center,
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('知道了'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    connect(context, peer.id);
   }
 
   Widget _hint(BuildContext context,
@@ -185,6 +238,140 @@ class _LpDeviceListState extends State<LpDeviceList> {
     );
   }
 
+  Widget _pillButton(BuildContext context, IconData icon, String label,
+      VoidCallback onTap) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg =
+        Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
+    return Material(
+      color: dark ? const Color(0xFF1B222D) : Colors.white,
+      shape: StadiumBorder(
+        side: BorderSide(
+            color: dark ? const Color(0xFF2A3444) : const Color(0xFFE4E9F2)),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: fg.withOpacity(0.75)),
+              const SizedBox(width: 5),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: fg.withOpacity(0.85))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _groupHeader(
+    BuildContext context, {
+    required String title,
+    required int count,
+    bool? expanded,
+    VoidCallback? onTitleTap,
+    required String trailingLabel,
+    required IconData trailingIcon,
+    required VoidCallback onTrailing,
+  }) {
+    final sub =
+        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.72) ??
+            Colors.grey;
+    final titleRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(title,
+            style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: sub,
+                letterSpacing: 0.3)),
+        const SizedBox(width: 5),
+        Text('$count',
+            style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: sub,
+                letterSpacing: 0.3)),
+        if (expanded != null) ...[
+          const SizedBox(width: 1),
+          Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 19, color: sub),
+        ],
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isDesktop ? 12 : 20, 8, isDesktop ? 8 : 12, 10),
+      child: Row(
+        children: [
+          if (onTitleTap != null)
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: onTitleTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                child: titleRow,
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              child: titleRow,
+            ),
+          const Spacer(),
+          _pillButton(context, trailingIcon, trailingLabel, onTrailing),
+        ],
+      ),
+    );
+  }
+
+  Widget _noOnlineCard(BuildContext context, int total) {
+    final sub =
+        Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.62) ??
+            Colors.grey;
+    return Container(
+      margin: EdgeInsets.fromLTRB(isDesktop ? 4 : 12, 6, isDesktop ? 4 : 12, 10),
+      padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+      decoration: lpGlassDecoration(context, radius: 16),
+      child: Column(
+        children: [
+          Icon(Icons.wifi_off_rounded, size: 34, color: sub),
+          const SizedBox(height: 10),
+          Text('当前没有在线设备',
+              style: TextStyle(
+                  fontSize: 14.5, fontWeight: FontWeight.w600, color: sub)),
+          const SizedBox(height: 6),
+          Text('设备开机并启动 LP Remote 后会自动上线',
+              style: TextStyle(fontSize: 12.5, color: sub)),
+          if (total > 0) ...[
+            const SizedBox(height: 14),
+            TextButton(
+              onPressed: () => setState(() => _showAll = true),
+              child: Text('查看全部设备（$total 台）'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, Peer peer) {
+    return _LpDeviceCard(
+      key: ValueKey(peer.id),
+      peer: peer,
+      displayName: _displayName(peer),
+      onTap: () => _connectPeer(peer),
+      onDetail: () => _openDetail(peer),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
@@ -215,8 +402,8 @@ class _LpDeviceListState extends State<LpDeviceList> {
           ),
         );
       }
-      final peers = lpVisiblePeers(gFFI.groupModel.peers);
-      if (peers.isEmpty) {
+      final all = lpVisiblePeers(gFFI.groupModel.peers);
+      if (all.isEmpty) {
         if (gFFI.groupModel.groupLoading.value) {
           return const Center(
             child: SizedBox(
@@ -237,312 +424,197 @@ class _LpDeviceListState extends State<LpDeviceList> {
           ),
         );
       }
-      final dark = Theme.of(context).brightness == Brightness.dark;
-      final divider = (dark ? Colors.white : Colors.black).withOpacity(0.06);
-      final list = ListView.separated(
+      final online = all.where((e) => e.online).toList(growable: false);
+      final offline = all.where((e) => !e.online).toList(growable: false);
+      final children = <Widget>[];
+      if (_showAll) {
+        children.add(_groupHeader(
+          context,
+          title: '全部设备',
+          count: all.length,
+          trailingLabel: '在线设备',
+          trailingIcon: Icons.wifi_tethering_rounded,
+          onTrailing: () => setState(() => _showAll = false),
+        ));
+        for (final p in online) {
+          children.add(_buildCard(context, p));
+        }
+        for (final p in offline) {
+          children.add(_buildCard(context, p));
+        }
+      } else {
+        children.add(_groupHeader(
+          context,
+          title: '在线设备',
+          count: online.length,
+          expanded: _onlineExpanded,
+          onTitleTap: online.isEmpty
+              ? null
+              : () => setState(() => _onlineExpanded = !_onlineExpanded),
+          trailingLabel: '全部设备',
+          trailingIcon: Icons.devices_rounded,
+          onTrailing: () => setState(() => _showAll = true),
+        ));
+        if (online.isEmpty) {
+          children.add(_noOnlineCard(context, all.length));
+        } else if (_onlineExpanded) {
+          for (final p in online) {
+            children.add(_buildCard(context, p));
+          }
+        }
+      }
+      return ListView(
         padding: widget.padding,
-        itemCount: peers.length,
-        separatorBuilder: (_, __) => Divider(
-          height: 1,
-          thickness: 1,
-          indent: 76,
-          endIndent: 18,
-          color: divider,
-        ),
-        itemBuilder: (context, index) => _LpDeviceRow(
-          peer: peers[index],
-          serverAlias: _aliases[peers[index].id] ?? '',
-          onAliasChanged: _onAliasChanged,
-        ),
-      );
-      if (!isDesktop) return list;
-      // 电脑端：设备列表做成一张干净的白色卡片，页面底色为淡灰，层次更自然。
-      return Container(
-        decoration: BoxDecoration(
-          color: dark ? const Color(0xFF161B23) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-              color: dark ? const Color(0xFF242C38) : const Color(0xFFE9EDF4)),
-          boxShadow: [
-            if (!dark)
-              BoxShadow(
-                color: const Color(0xFF0F172A).withOpacity(0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: list,
+        children: children,
       );
     });
   }
 }
 
-class _LpDeviceRow extends StatefulWidget {
+class _LpDeviceCard extends StatelessWidget {
   final Peer peer;
-  final String serverAlias;
-  final void Function(String id, String alias)? onAliasChanged;
+  final String displayName;
+  final VoidCallback onTap;
+  final VoidCallback onDetail;
 
-  const _LpDeviceRow(
-      {Key? key,
-      required this.peer,
-      this.serverAlias = '',
-      this.onAliasChanged})
-      : super(key: key);
-
-  @override
-  State<_LpDeviceRow> createState() => _LpDeviceRowState();
-}
-
-class _LpDeviceRowState extends State<_LpDeviceRow> {
-  String _alias = '';
-
-  Peer get peer => widget.peer;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAlias();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LpDeviceRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.peer.id != widget.peer.id ||
-        oldWidget.serverAlias != widget.serverAlias) {
-      _loadAlias();
-    }
-  }
-  void _loadAlias() {
-    try {
-      _alias = bind.mainGetPeerOptionSync(id: peer.id, key: 'alias');
-    } catch (_) {
-      _alias = '';
-    }
-  }
-
-  void _rename() {
-    final oldName = _displayName();
-    renameDialog(
-      oldName: oldName,
-      onSubmit: (String newName) async {
-        await bind.mainSetPeerAlias(id: peer.id, alias: newName);
-        if (mounted) {
-          setState(() {
-            _alias = newName;
-          });
-        }
-        // 同步到服务端（全账号生效），再刷新列表让其他设备也看到新名字
-        final ok = await lpSyncPeerAlias(peer.id, newName);
-        if (ok) {
-          widget.onAliasChanged?.call(peer.id, newName);
-          gFFI.groupModel.pull(force: true);
-        }
-      },
-    );
-  }
-
-  Future<void> _onTap() async {
-    String myId = '';
-    try {
-      myId = await bind.mainGetMyId();
-    } catch (_) {}
-    if (myId.isNotEmpty && peer.id == myId) {
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          icon: const Icon(Icons.warning_amber_rounded,
-              color: Color(0xFFF59E0B), size: 34),
-          title: const Text('这是本机设备'),
-          content: const Text(
-            '不能连接本机自己，否则会出现画面递归或卡死。\n请选择其他设备。',
-            textAlign: TextAlign.center,
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('知道了'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    connect(context, peer.id);
-  }
-
-  IconData _osIcon(String platform) {
-    switch (platform) {
-      case kPeerPlatformWindows:
-        return Icons.desktop_windows_rounded;
-      case kPeerPlatformAndroid:
-        return Icons.smartphone_rounded;
-      case kPeerPlatformMacOS:
-        return Icons.laptop_mac_rounded;
-      case kPeerPlatformLinux:
-        return Icons.computer_rounded;
-      default:
-        return Icons.devices_other_rounded;
-    }
-  }
-
-  Color _osColor(String platform) {
-    switch (platform) {
-      case kPeerPlatformWindows:
-        return const Color(0xFF2F6BFF);
-      case kPeerPlatformAndroid:
-        return const Color(0xFF16A34A);
-      case kPeerPlatformMacOS:
-        return const Color(0xFF7C5CFF);
-      case kPeerPlatformLinux:
-        return const Color(0xFFEA8A1F);
-      default:
-        return const Color(0xFF64748B);
-    }
-  }
-
-  String _displayName() {
-    if (widget.serverAlias.isNotEmpty) return widget.serverAlias;
-    if (_alias.isNotEmpty) return _alias;
-    if (peer.alias.isNotEmpty) return peer.alias;
-    if (peer.hostname.isNotEmpty) return peer.hostname;
-    return formatID(peer.id);
-  }
+  const _LpDeviceCard({
+    Key? key,
+    required this.peer,
+    required this.displayName,
+    required this.onTap,
+    required this.onDetail,
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
-    final subColor =
+    final sub =
         Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.62) ??
             Colors.grey;
     final online = peer.online;
-    final osColor = _osColor(peer.platform);
-    final offlineColor =
-        dark ? const Color(0xFF6B7484) : const Color(0xFF9AA3B2);
-    final statusColor = online ? const Color(0xFF22C55E) : offlineColor;
-    final hPad = isDesktop ? 18.0 : 16.0;
-    final vPad = isDesktop ? 14.0 : 13.0;
-    final dotBorder = dark
-        ? const Color(0xFF161B23)
-        : (isDesktop ? Colors.white : Theme.of(context).scaffoldBackgroundColor);
-    return InkWell(
-      onTap: _onTap,
-      onLongPress: _rename,
-      onSecondaryTap: _rename,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
-        child: Row(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
+    final osColor = lpOsColor(peer.platform);
+    return Container(
+      margin: EdgeInsets.fromLTRB(isDesktop ? 4 : 12, 0, isDesktop ? 4 : 12, 10),
+      decoration: lpGlassDecoration(context, radius: 16),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onDetail,
+          onSecondaryTap: onDetail,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: osColor.withOpacity(dark ? 0.18 : 0.10),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    _osIcon(peer.platform),
-                    size: 21,
-                    color: osColor,
+                Stack(
+                  children: [
+                    LpDeviceCover(
+                      peerId: peer.id,
+                      platform: peer.platform,
+                      width: 108,
+                      height: 72,
+                      radius: 12,
+                      fallbackIconSize: 26,
+                    ),
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.52),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: online
+                                    ? const Color(0xFF34D399)
+                                    : const Color(0xFFB6BCC8),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              online ? '在线' : '离线',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.1,
+                          height: 1.25,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(lpOsIcon(peer.platform),
+                              size: 14, color: osColor),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              formatID(peer.id),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: sub,
+                                letterSpacing: 0.5,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                Positioned(
-                  right: -1,
-                  bottom: -1,
-                  child: Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: statusColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: dotBorder, width: 2),
-                    ),
+                const SizedBox(width: 2),
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: onDetail,
+                  child: SizedBox(
+                    width: 38,
+                    height: 56,
+                    child: Icon(Icons.chevron_right_rounded,
+                        size: 22, color: sub.withOpacity(0.65)),
                   ),
                 ),
               ],
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _displayName(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: isDesktop ? 15.5 : 16,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.1,
-                      height: 1.25,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          formatID(peer.id),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: subColor,
-                            letterSpacing: 0.5,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        width: 3,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: subColor.withOpacity(0.6),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        online ? '在线' : '离线',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: online
-                              ? const Color(0xFF16A34A)
-                              : offlineColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: '重命名',
-              icon: Icon(Icons.edit_outlined,
-                  size: 17, color: subColor.withOpacity(0.7)),
-              splashRadius: 18,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              onPressed: _rename,
-            ),
-            Icon(Icons.chevron_right_rounded,
-                size: 21, color: subColor.withOpacity(0.55)),
-          ],
+          ),
         ),
       ),
     );
