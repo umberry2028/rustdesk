@@ -258,7 +258,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     ListenableBuilder(
                       listenable: gFFI.groupModel.peersModel,
                       builder: (context, _) {
-                        final peers = gFFI.groupModel.peers;
+                        final peers = lpVisiblePeers(gFFI.groupModel.peers);
                         final online = peers.where((e) => e.online).length;
                         return Text(
                           gFFI.userModel.isLogin

@@ -125,7 +125,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                 listenable: gFFI.groupModel.peersModel,
                 builder: (context, _) {
                   if (!gFFI.userModel.isLogin) return const SizedBox.shrink();
-                  final peers = gFFI.groupModel.peers;
+                  final peers = lpVisiblePeers(gFFI.groupModel.peers);
                   final online = peers.where((e) => e.online).length;
                   return Text(
                     '${peers.length} 台 · $online 在线',

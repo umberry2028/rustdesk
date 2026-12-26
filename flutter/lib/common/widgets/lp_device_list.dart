@@ -13,6 +13,12 @@ import '../lp_api.dart';
 import 'dialog.dart';
 import 'login.dart';
 
+/// LP Remote：手机端已移除被控能力，Android 设备不再作为可连接设备展示。
+/// 过滤掉历史遗留的手机记录（早期版本登记过），避免列表里出现永远离线的设备。
+List<Peer> lpVisiblePeers(Iterable<Peer> peers) => peers
+    .where((e) => e.platform != kPeerPlatformAndroid)
+    .toList(growable: false);
+
 /// LP Remote：极简设备列表（电脑端与手机端共用）。
 /// 一行一台设备：系统图标 + 在线状态圆点 + 设备名 + 设备代码，点一下直接连接。
 class LpDeviceList extends StatefulWidget {
@@ -53,7 +59,7 @@ class _LpDeviceListState extends State<LpDeviceList> {
 
   void _onPeersChanged() {
     if (!mounted) return;
-    final sig = gFFI.groupModel.peers.map((e) => e.id).join(',');
+    final sig = lpVisiblePeers(gFFI.groupModel.peers).map((e) => e.id).join(',');
     if (sig != _lastPeerIds) {
       _lastPeerIds = sig;
       _queryOnlines();
@@ -63,7 +69,9 @@ class _LpDeviceListState extends State<LpDeviceList> {
 
   void _queryOnlines() {
     if (!mounted || !gFFI.userModel.isLogin) return;
-    final ids = gFFI.groupModel.peers.map((e) => e.id).toList(growable: false);
+    final ids = lpVisiblePeers(gFFI.groupModel.peers)
+        .map((e) => e.id)
+        .toList(growable: false);
     if (ids.isNotEmpty) {
       bind.queryOnlines(ids: ids);
     }
@@ -207,7 +215,7 @@ class _LpDeviceListState extends State<LpDeviceList> {
           ),
         );
       }
-      final peers = gFFI.groupModel.peers;
+      final peers = lpVisiblePeers(gFFI.groupModel.peers);
       if (peers.isEmpty) {
         if (gFFI.groupModel.groupLoading.value) {
           return const Center(
@@ -222,7 +230,7 @@ class _LpDeviceListState extends State<LpDeviceList> {
           context,
           icon: Icons.devices_other,
           title: '还没有设备',
-          hint: '在另一台电脑或手机上安装 LP Remote 并登录同一个账号，\n设备会自动出现在这里。',
+          hint: '在另一台电脑上安装 LP Remote 并登录同一个账号，\n设备会自动出现在这里。',
           action: TextButton(
             onPressed: () => gFFI.groupModel.pull(force: true),
             child: const Text('刷新'),
