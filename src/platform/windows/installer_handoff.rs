@@ -130,7 +130,7 @@ pub(super) fn run_cmds(cmds: impl Into<InstallCommands>, show: bool, tip: &str) 
                 .stdin(std::process::Stdio::null());
             let mut child = cmd.spawn().map_err(|err| {
                 log::debug!("Failed to launch installer cmd directly: {err:#}");
-                err.context(format!(
+                hbb_common::anyhow::Error::from(err).context(format!(
                     "Installer handoff failed; protected directory may remain at {}",
                     directory.display()
                 ))
