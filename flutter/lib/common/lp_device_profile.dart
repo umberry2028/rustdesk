@@ -42,10 +42,8 @@ Future<Map<String, String>?> _collectSysinfo() async {
       [
         '-NoProfile',
         '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-WindowStyle',
-        'Hidden',
+        // -Command takes an inline script and is not subject to the script execution
+        // policy, so -ExecutionPolicy Bypass is unnecessary and triggers AV heuristics.
         '-Command',
         _kPsSysinfoScript,
       ],

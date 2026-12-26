@@ -63,9 +63,11 @@ class _DesktopServerPageState extends State<DesktopServerPage>
 
   @override
   void onWindowClose() {
-    // Other platforms keep the old behaviour exactly: the ambiguity this guards against is a
-    // Linux session logout, which closes every window in the session.
-    final byOperator = _cmClosedByOperator || !isLinux;
+    // LP Remote: only an explicit close from this window's own button means the operator
+    // asked to disconnect. Any other WM_CLOSE (session logoff, window manager, external
+    // close) must use CmWindowClosed so the peer is allowed to reconnect instead of seeing
+    // "Closed manually by the peer".
+    final byOperator = _cmClosedByOperator;
     Future.wait([gFFI.serverModel.closeAll(byOperator: byOperator), gFFI.close()]).then((_) {
       if (isMacOS) {
         RdPlatformChannel.instance.terminate();

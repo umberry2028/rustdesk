@@ -201,10 +201,15 @@ impl<T: InvokeUiSession> Remote<T> {
             token,
             conn_type,
             self.handler.clone(),
+            round,
         )
         .await
         {
             Ok(((mut peer, direct, pk, kcp, stream_type), (feedback, rendezvous_server))) => {
+                if !self.handler.is_round_current(round) {
+                    log::debug!("Ignore connection from superseded round {}", round);
+                    return;
+                }
                 self.handler
                     .connection_round_state
                     .lock()
@@ -444,6 +449,10 @@ impl<T: InvokeUiSession> Remote<T> {
                 }
             }
             Err(err) => {
+                if !self.handler.is_round_current(round) {
+                    log::debug!("Ignore error from superseded round {}: {}", round, err);
+                    return;
+                }
                 self.handler.on_establish_connection_error(err.to_string());
             }
         }

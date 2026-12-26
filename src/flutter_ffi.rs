@@ -2279,12 +2279,13 @@ pub fn cm_close_connection(conn_id: i32) {
     crate::ui_cm_interface::close(conn_id);
 }
 
-/// The CM window closed. On Linux that is ambiguous - a logout closes it the same way a person
-/// does - so it ends the session without the no-retry reason; elsewhere it is a plain close.
+/// The CM window closed without an explicit disconnect request (logoff, window manager, etc.).
+/// End the session without the no-retry "Closed manually by the peer" reason so the controller
+/// can reconnect. Only an explicit disconnect button calls `cm_close_connection`.
 pub fn cm_close_connection_window(conn_id: i32) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     crate::ui_cm_interface::close_window(conn_id);
-    #[cfg(all(not(target_os = "linux"), not(target_os = "ios")))]
+    #[cfg(all(not(any(target_os = "linux", target_os = "windows")), not(target_os = "ios")))]
     crate::ui_cm_interface::close(conn_id);
 }
 

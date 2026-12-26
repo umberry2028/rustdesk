@@ -165,11 +165,12 @@ class ServerModel with ChangeNotifier {
           updateClientState(res);
         } else {
           if (_clients.isEmpty) {
+            // LP Remote: never close the connection manager window on idle. On Windows a
+            // WM_CLOSE triggers onWindowClose -> closeAll(), which would send Data::Close
+            // to the controlled server and kill a session that was just authorized. Hiding
+            // the window is enough; the process is started per-session by --server and
+            // exits when its IPC channel ends.
             hideCmWindow();
-            if (_zeroClientLengthCounter++ == 12) {
-              // 6 second
-              windowManager.close();
-            }
           } else {
             _zeroClientLengthCounter = 0;
             if (!hideCm) showCmWindow();

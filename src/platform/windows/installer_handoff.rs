@@ -116,14 +116,48 @@ pub(super) fn run_cmds(cmds: impl Into<InstallCommands>, show: bool, tip: &str) 
     // control or terminate this process.
     // A cancelled UAC prompt can leave the protected inputs behind.
     script.release_files();
-    let process = launch_elevated(&cmd_path, &parameters, show).map_err(|err| {
-        log::debug!("Failed to launch elevated installer: {err:#}");
-        err.context(format!(
-            "Installer handoff failed; protected directory may remain at {}",
-            directory.display()
-        ))
-    })?;
-    let exit_code = process.wait()?;
+    // LP Remote: the installer already runs elevated (PrivilegesRequired=admin).
+    // ShellExecuteEx("runas") on cmd.exe flashes a black Windows Terminal window on machines
+    // whose default terminal is Windows Terminal, even with SW_HIDE. When we are already
+    // elevated, spawn cmd.exe directly with CREATE_NO_WINDOW so no console window appears.
+    let exit_code = if !show && super::is_elevated(None).unwrap_or(false) {
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            let mut cmd = std::process::Command::new(&cmd_path);
+            cmd.raw_arg(&parameters)
+                .creation_flags(::windows::Win32::System::Threading::CREATE_NO_WINDOW.0)
+                .stdin(std::process::Stdio::null());
+            let mut child = cmd.spawn().map_err(|err| {
+                log::debug!("Failed to launch installer cmd directly: {err:#}");
+                err.context(format!(
+                    "Installer handoff failed; protected directory may remain at {}",
+                    directory.display()
+                ))
+            })?;
+            child.wait()?.code().unwrap_or(1) as u32
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let process = launch_elevated(&cmd_path, &parameters, show).map_err(|err| {
+                log::debug!("Failed to launch elevated installer: {err:#}");
+                err.context(format!(
+                    "Installer handoff failed; protected directory may remain at {}",
+                    directory.display()
+                ))
+            })?;
+            process.wait()?
+        }
+    } else {
+        let process = launch_elevated(&cmd_path, &parameters, show).map_err(|err| {
+            log::debug!("Failed to launch elevated installer: {err:#}");
+            err.context(format!(
+                "Installer handoff failed; protected directory may remain at {}",
+                directory.display()
+            ))
+        })?;
+        process.wait()?
+    };
     // Cleanup must not change the result of an installation that already ran.
     match fs::symlink_metadata(&directory) {
         Ok(_) => log::warn!(

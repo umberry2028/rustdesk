@@ -129,6 +129,10 @@ impl ConnectionRoundState {
         }
     }
 
+    pub fn is_current(&self, round: u32) -> bool {
+        self.round == round
+    }
+
     pub fn set_disconnected(&mut self, round: u32) -> bool {
         if self.is_round_gt(round) {
             false
@@ -1302,6 +1306,22 @@ impl<T: InvokeUiSession> Session<T> {
         }
     }
 
+    /// Start exactly one connection thread for this session. Any previous round is asked to stop
+    /// through its own channel before `handler.sender` is overwritten by the new thread, so a
+    /// stale round cannot keep punching/connecting in the background and create duplicate sessions
+    /// on the controlled machine.
+    pub fn start_round(&self) {
+        let round = self.connection_round_state.lock().unwrap().new_round();
+        let mut lock = self.thread.lock().unwrap();
+        if lock.is_some() {
+            self.send(Data::Close);
+        }
+        let cloned = self.clone();
+        *lock = Some(std::thread::spawn(move || {
+            io_loop(cloned, round);
+        }));
+    }
+
     pub fn reconnect(&self, force_relay: bool) {
         // 1. If current session is connecting, do not reconnect.
         // 2. If the connection is established, send `Data::Close`.
@@ -1314,10 +1334,7 @@ impl<T: InvokeUiSession> Session<T> {
                 ConnectionState::Disconnected => {}
             }
         }
-        let round = connection_round_state_lock.new_round();
         drop(connection_round_state_lock);
-
-        let cloned = self.clone();
 
         // override only if true
         if true == force_relay {
@@ -1331,12 +1348,7 @@ impl<T: InvokeUiSession> Session<T> {
         }
         self.lc.write().unwrap().peer_info = None;
         self.reconnect_count.fetch_add(1, Ordering::SeqCst);
-        let mut lock = self.thread.lock().unwrap();
-        // No need to join the previous thread, because it will exit automatically.
-        // And the previous thread will not change important states.
-        *lock = Some(std::thread::spawn(move || {
-            io_loop(cloned, round);
-        }));
+        self.start_round();
     }
 
     #[cfg(not(feature = "flutter"))]
@@ -1780,6 +1792,10 @@ impl<T: InvokeUiSession> FileManager for Session<T> {}
 
 #[async_trait]
 impl<T: InvokeUiSession> Interface for Session<T> {
+    fn is_round_current(&self, round: u32) -> bool {
+        self.connection_round_state.lock().unwrap().is_current(round)
+    }
+
     fn get_lch(&self) -> Arc<RwLock<LoginConfigHandler>> {
         return self.lc.clone();
     }
@@ -1965,6 +1981,10 @@ impl<T: InvokeUiSession> Session<T> {
 
 #[tokio::main(flavor = "current_thread")]
 pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
+    if !handler.connection_round_state.lock().unwrap().is_current(round) {
+        log::debug!("Skip superseded io_loop round {}", round);
+        return;
+    }
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let (sender, receiver) = mpsc::unbounded_channel::<Data>();
     #[cfg(not(any(target_os = "android", target_os = "ios")))]

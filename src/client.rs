@@ -377,6 +377,7 @@ impl Client {
         token: &str,
         conn_type: ConnType,
         interface: impl Interface,
+        round: u32,
     ) -> ResultType<(
         (
             Stream,
@@ -390,7 +391,7 @@ impl Client {
         debug_assert!(peer == interface.get_id());
         interface.update_direct(None);
         interface.update_received(false);
-        match Self::_start(peer, key, token, conn_type, interface.clone()).await {
+        match Self::_start(peer, key, token, conn_type, interface.clone(), round).await {
             Err(err) => {
                 let err_str = err.to_string();
                 if err_str.starts_with("Failed") {
@@ -422,6 +423,7 @@ impl Client {
         token: &str,
         conn_type: ConnType,
         interface: impl Interface,
+        round: u32,
     ) -> ResultType<(
         (
             Stream,
@@ -546,6 +548,7 @@ impl Client {
             token.to_owned(),
             conn_type,
             interface.clone(),
+            round,
             udp.clone(),
             Some(stop_udp_tx),
             ipv6,
@@ -574,6 +577,7 @@ impl Client {
             token.to_owned(),
             conn_type,
             interface,
+            round,
             (None, None),
             None,
             None,
@@ -800,6 +804,7 @@ impl Client {
         token: String,
         conn_type: ConnType,
         interface: impl Interface,
+        round: u32,
         mut udp: (Option<Arc<UdpSocket>>, Option<Arc<Mutex<u16>>>),
         stop_udp_tx: Option<oneshot::Sender<()>>,
         mut ipv6: Option<(Arc<UdpSocket>, bytes::Bytes)>,
@@ -977,6 +982,9 @@ impl Client {
         let mut webrtc_sdp_answer = String::new();
         let mut pending_webrtc_ice = Vec::<String>::new();
         'punch_attempts: for i in 1..=3 {
+            if !interface.is_round_current(round) {
+                bail!("Connection round {} superseded", round);
+            }
             log::info!(
                 "#{} {} punch attempt with {}, id: {}",
                 i,
@@ -995,6 +1003,10 @@ impl Client {
                 let timeout_ms = remaining
                     .as_millis()
                     .clamp(1, u64::MAX as u128) as u64;
+                let timeout_ms = timeout_ms.min(300) as u64;
+                if !interface.is_round_current(round) {
+                    bail!("Connection round {} superseded", round);
+                }
                 let Some(msg_in) =
                     crate::get_next_nonkeyexchange_msg(&mut socket, Some(timeout_ms)).await
                 else {
@@ -1459,6 +1471,13 @@ impl Client {
             if connect_timeout < MIN {
                 connect_timeout = MIN;
             }
+            // LP Remote: cap the wait for a direct punch. On asymmetric/multi-egress NAT a
+            // half-working UDP path can otherwise stall for 18s before relay is tried. A
+            // healthy UDP punch still succeeds within ~200ms and wins the race as before.
+            const DIRECT_MAX: u64 = 6_000;
+            if connect_timeout > DIRECT_MAX {
+                connect_timeout = DIRECT_MAX;
+            }
         }
         log::info!("peer address: {}, timeout: {}", peer, connect_timeout);
         let start = std::time::Instant::now();
@@ -1526,6 +1545,9 @@ impl Client {
         // Prefer P2P: a direct result wins outright, a relayed WebRTC (TURN) is held for the
         // window so a direct punch can still land. Falls back to plain select_ok when only one
         // kind is present.
+        if !interface.is_round_current(round) {
+            bail!("Connection round {} superseded", round);
+        }
         let direct_result = match (webrtc_fut, direct_futures.is_empty()) {
             (Some(webrtc_fut), false) => {
                 race_transports_prefer_webrtc(
@@ -1651,6 +1673,9 @@ impl Client {
             if let Some(guard) = webrtc_guard.take() {
                 let _ = guard.into_inner();
             }
+        }
+        if !interface.is_round_current(round) {
+            bail!("Connection round {} superseded", round);
         }
         log::debug!("{} punch secure_connection ok", punch_type);
         Ok((conn, direct, pk, kcp, typ))
@@ -4964,6 +4989,11 @@ async fn send_switch_login_request(
 /// Interface for client to send data and commands.
 #[async_trait]
 pub trait Interface: Send + Clone + 'static + Sized {
+    /// LP Remote: whether the connection round that owns this interface is still the active one.
+    /// Stale rounds bail out of punching/connecting before they can open duplicate sessions.
+    fn is_round_current(&self, _round: u32) -> bool {
+        true
+    }
     /// Send message data to remote peer.
     fn send(&self, data: Data);
     fn msgbox(&self, msgtype: &str, title: &str, text: &str, link: &str);
