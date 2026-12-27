@@ -7,6 +7,6 @@
     </linearGradient>
   </defs>
   <rect x="2" y="12" width="96" height="96" rx="22" fill="url(#lpG)"/>
-  <text x="50" y="80" text-anchor="middle" font-family="Segoe UI, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="46" fill="#ffffff">LP</text>
-  <text x="112" y="66" font-family="Segoe UI, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="54" fill="#0F172A">LP Remote</text>
+  <text x="50" y="80" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="46" fill="#ffffff">LS</text>
+  <text x="112" y="66" font-family="Microsoft YaHei, Segoe UI, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="54" fill="#0F172A">栖联 LS Link</text>
 </svg>

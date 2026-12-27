@@ -98,8 +98,8 @@ android {
     }
 
     defaultConfig {
-        // LP Remote: unique application id so it never collides with upstream RustDesk
-        applicationId "cn.vectinfo.lpremote"
+        // 栖联 LS Link: unique application id so it never collides with upstream RustDesk
+        applicationId "cn.vectinfo.lslink"
         minSdkVersion 22
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()

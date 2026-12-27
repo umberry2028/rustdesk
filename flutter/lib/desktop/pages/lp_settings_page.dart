@@ -127,7 +127,7 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
                       color: Colors.white, size: 17),
                 ),
                 const SizedBox(width: 10),
-                Text('LP Remote',
+                Text('栖联',
                     style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
@@ -147,7 +147,7 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
           ),
           Padding(
             padding: const EdgeInsets.all(18),
-            child: Text('LP Remote 2.0',
+            child: Text('栖联 · LS Link 2.0',
                 style: TextStyle(fontSize: 11.5, color: sub.withOpacity(0.8))),
           ),
         ],
@@ -903,7 +903,7 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
                         color: Colors.white, size: 30),
                   ),
                   const SizedBox(height: 12),
-                  Text('LP Remote',
+                  Text('栖联',
                       style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,

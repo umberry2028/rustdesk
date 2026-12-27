@@ -13,5 +13,5 @@
   <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#lpG)"/>
   <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#lpH)"/>
   <rect x="12" y="12" width="1000" height="1000" rx="219" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="12"/>
-  <text x="512" y="656" text-anchor="middle" font-family="Segoe UI, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="450" letter-spacing="-8" fill="#ffffff">LP</text>
+  <text x="512" y="656" text-anchor="middle" font-family="Microsoft YaHei, Segoe UI, SF Pro Display, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="450" letter-spacing="-8" fill="#ffffff">LS</text>
 </svg>

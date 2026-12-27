@@ -348,7 +348,7 @@ class _LpDeviceListState extends State<LpDeviceList> {
               style: TextStyle(
                   fontSize: 14.5, fontWeight: FontWeight.w600, color: sub)),
           const SizedBox(height: 6),
-          Text('设备开机并启动 LP Remote 后会自动上线',
+          Text('设备开机并启动 栖联 后会自动上线',
               style: TextStyle(fontSize: 12.5, color: sub)),
           if (total > 0) ...[
             const SizedBox(height: 14),
@@ -417,7 +417,7 @@ class _LpDeviceListState extends State<LpDeviceList> {
           context,
           icon: Icons.devices_other,
           title: '还没有设备',
-          hint: '在另一台电脑上安装 LP Remote 并登录同一个账号，\n设备会自动出现在这里。',
+          hint: '在另一台电脑上安装 栖联 并登录同一个账号，\n设备会自动出现在这里。',
           action: TextButton(
             onPressed: () => gFFI.groupModel.pull(force: true),
             child: const Text('刷新'),

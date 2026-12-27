@@ -407,10 +407,10 @@ jobs:
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }}
           mv ./flutter/build/windows/${{ matrix.job.flutter-arch }}/runner/Release ./rustdesk
 
-          # LP Remote: 内部应用名为 LPRemote，安装脚本会把 rustdesk.exe 改名为
-          # LPRemote.exe 并让注册表/服务指向它。这里额外准备一份 LPRemote.exe，
-          # 避免用户手动改名时因 Windows 隐藏扩展名而变成 LPRemote.exe.exe。
-          cp ./rustdesk/rustdesk.exe ./rustdesk/LPRemote.exe
+          # 栖联 LS Link: 内部应用名为 LSLink，安装脚本会把 rustdesk.exe 改名为
+          # LSLink.exe 并让注册表/服务指向它。这里额外准备一份 LSLink.exe，
+          # 避免用户手动改名时因 Windows 隐藏扩展名而变成 LSLink.exe.exe。
+          cp ./rustdesk/rustdesk.exe ./rustdesk/LSLink.exe
 
           # Download usbmmidd_v2.zip and extract it to ./rustdesk
           Invoke-WebRequest -Uri https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip -OutFile usbmmidd_v2.zip
