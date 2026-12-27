@@ -671,7 +671,6 @@ impl FlutterHandler {
 }
 
 impl InvokeUiSession for FlutterHandler {
-    #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
     fn push_reconnect_status(&self, attempt: usize, max: usize) {
         self.push_event(
             "reconnect-status",

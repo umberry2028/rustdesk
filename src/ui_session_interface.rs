@@ -1759,7 +1759,6 @@ pub trait InvokeUiSession: Send + Sync + Clone + 'static + Sized + Default {
     fn close_success(&self);
     fn update_quality_status(&self, qs: QualityStatus);
     fn set_connection_type(&self, is_secured: bool, direct: bool, stream_type: &str);
-    #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
     fn push_reconnect_status(&self, _attempt: usize, _max: usize) {}
     fn set_fingerprint(&self, fingerprint: String);
     fn job_error(&self, id: i32, err: String, file_num: i32);
