@@ -618,7 +618,7 @@ class _DesktopTabState extends State<DesktopTab>
     final fg = MyTheme.tabbar(context).selectedIconColor;
     final sub = MyTheme.tabbar(context).unSelectedIconColor;
     return Padding(
-      padding: const EdgeInsets.only(left: 18),
+      padding: const EdgeInsets.only(left: 2),
       child: Row(
         children: [
           if (isSettings)
@@ -642,30 +642,11 @@ class _DesktopTabState extends State<DesktopTab>
               ),
             )
           else
-            Row(
-              children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2F6BFF),
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text('LS',
-                      style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white)),
-                ),
-                const SizedBox(width: 8),
-                Text('栖联 LS Link',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: fg)),
-              ],
-            ),
+            Text('栖联 LS Link',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: fg)),
           if (isSettings) ...[
             const SizedBox(width: 6),
             Text('·  设置',

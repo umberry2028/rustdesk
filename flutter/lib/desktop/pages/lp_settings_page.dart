@@ -116,18 +116,9 @@ class _LpSettingsPageState extends State<LpSettingsPage> {
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: Row(
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: _accent,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: const Icon(Icons.cast_connected_rounded,
-                      color: Colors.white, size: 17),
-                ),
+                loadIcon(30),
                 const SizedBox(width: 10),
-                Text('栖联',
+                Text('栖联 LS Link',
                     style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
