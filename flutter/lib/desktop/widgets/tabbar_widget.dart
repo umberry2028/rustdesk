@@ -252,6 +252,8 @@ class DesktopTab extends StatefulWidget {
   final Color? selectedTabBackgroundColor;
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
+  // 栖联 LS Link: 主窗口用极简品牌条替代多标签栏（设置仍可通过头像菜单打开）
+  final bool lpMinimalBar;
 
   final DesktopTabController controller;
 
@@ -262,6 +264,7 @@ class DesktopTab extends StatefulWidget {
   DesktopTab({
     Key? key,
     required this.controller,
+    this.lpMinimalBar = false,
     this.showLogo = true,
     this.showTitle = false,
     this.showMinimize = true,
@@ -314,6 +317,7 @@ class _DesktopTabState extends State<DesktopTab>
   Color? get unSelectedTabBackgroundColor =>
       widget.unSelectedTabBackgroundColor;
   Color? get selectedBorderColor => widget.selectedBorderColor;
+  bool get lpMinimalBar => widget.lpMinimalBar;
   DesktopTabController get controller => widget.controller;
   RxList<String> get invisibleTabKeys => widget.invisibleTabKeys;
   Debouncer get _scrollDebounce => widget._scrollDebounce;
@@ -605,6 +609,73 @@ class _DesktopTabState extends State<DesktopTab>
             controller.tabType == DesktopTabType.install);
   }
 
+  Widget _buildLpMinimalBar() {
+    final tabs = controller.state.value.tabs;
+    final idx = controller.state.value.selected;
+    final isSettings = idx >= 0 &&
+        idx < tabs.length &&
+        tabs[idx].key == kTabLabelSettingPage;
+    final fg = MyTheme.tabbar(context).selectedIconColor;
+    final sub = MyTheme.tabbar(context).unSelectedIconColor;
+    return Padding(
+      padding: const EdgeInsets.only(left: 18),
+      child: Row(
+        children: [
+          if (isSettings)
+            InkWell(
+              onTap: () => controller.jumpTo(0),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 15, color: fg),
+                    const SizedBox(width: 6),
+                    Text('返回主页',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: fg)),
+                  ],
+                ),
+              ),
+            )
+          else
+            Row(
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2F6BFF),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('LS',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white)),
+                ),
+                const SizedBox(width: 8),
+                Text('栖联 LS Link',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: fg)),
+              ],
+            ),
+          if (isSettings) ...[
+            const SizedBox(width: 6),
+            Text('·  设置',
+                style: TextStyle(fontSize: 13, color: sub)),
+          ]
+        ],
+      ),
+    );
+  }
+
   Widget _buildBar() {
     final isIncomingHomePage = bind.isIncomingOnly() && isInHomePage();
     return Row(
@@ -681,7 +752,9 @@ class _DesktopTabState extends State<DesktopTab>
                                 });
                               }
                             },
-                            child: _ListView(
+                            child: lpMinimalBar
+                                ? _buildLpMinimalBar()
+                                : _ListView(
                               controller: controller,
                               invisibleTabKeys: invisibleTabKeys,
                               tabBuilder: tabBuilder,

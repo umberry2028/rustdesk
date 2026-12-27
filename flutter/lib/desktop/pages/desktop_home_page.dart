@@ -197,8 +197,84 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         isTcpTunneling: isTcpTunneling);
   }
 
+  // 栖联 LS Link：账号、刷新、设置、退出统一收口到头像下拉菜单，避免退出常驻误触。
+  Widget _buildAccountMenu(BuildContext context, Color pillBg, Color pillBorder,
+      Color textColor, Color subColor) {
+    return PopupMenuButton<String>(
+      tooltip: '账号与设置',
+      offset: const Offset(0, 44),
+      color: pillBg,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: pillBorder),
+      ),
+      onSelected: (value) async {
+        if (value == 'settings') {
+          DesktopTabPage.onAddSetting();
+          if (DesktopSettingPage.tabKeys.isNotEmpty) {
+            DesktopSettingPage.switch2page(DesktopSettingPage.tabKeys[0]);
+          }
+        } else if (value == 'refresh') {
+          gFFI.groupModel.pull(force: true);
+        } else if (value == 'logout') {
+          await gFFI.userModel.logOut();
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'settings',
+          height: 38,
+          child: Row(children: [
+            Icon(Icons.settings_outlined, size: 17, color: subColor),
+            const SizedBox(width: 10),
+            Text('设置', style: TextStyle(fontSize: 13, color: textColor)),
+          ]),
+        ),
+        PopupMenuItem(
+          value: 'refresh',
+          height: 38,
+          child: Row(children: [
+            Icon(Icons.refresh_rounded, size: 17, color: subColor),
+            const SizedBox(width: 10),
+            Text('刷新设备', style: TextStyle(fontSize: 13, color: textColor)),
+          ]),
+        ),
+        const PopupMenuDivider(height: 1),
+        PopupMenuItem(
+          value: 'logout',
+          height: 38,
+          child: Row(children: [
+            Icon(Icons.logout_rounded, size: 17, color: Colors.redAccent),
+            const SizedBox(width: 10),
+            Text('退出登录',
+                style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+          ]),
+        ),
+      ],
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF1FF),
+          shape: BoxShape.circle,
+          border: Border.all(color: pillBorder),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          _lpInitial(gFFI.userModel.displayNameOrUserName),
+          style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF2F6BFF)),
+        ),
+      ),
+    );
+  }
+
   Widget buildJLayout(BuildContext context) {
-    // LP Remote 极简首页：淡灰背景 + 顶栏（标题/统计/账号/刷新/设置）+ 设备卡片列表。
+    // 栖联 LS Link 极简首页：淡灰背景 + 顶栏（标题/统计/头像菜单）+ 设备卡片列表。
     final dark = Theme.of(context).brightness == Brightness.dark;
     final textColor =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.black87;
@@ -208,31 +284,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final bgColor = dark ? const Color(0xFF0F1216) : const Color(0xFFF5F6F8);
     final pillBg = dark ? const Color(0xFF1A2029) : Colors.white;
     final pillBorder = dark ? const Color(0xFF262E3A) : const Color(0xFFE7EBF2);
-    Widget iconBtn(
-        {required IconData icon,
-        required String tip,
-        required VoidCallback onTap}) {
-      return Padding(
-        padding: const EdgeInsets.only(left: 8),
-        child: Tooltip(
-          message: tip,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(11),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: pillBg,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: pillBorder),
-              ),
-              child: Icon(icon, size: 18, color: subColor),
-            ),
-          ),
-        ),
-      );
-    }
 
     return Container(
       color: bgColor,
@@ -288,83 +339,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           style: TextStyle(fontSize: 13)),
                     );
                   }
-                  return Container(
-                    height: 36,
-                    padding: const EdgeInsets.only(left: 4, right: 4),
-                    decoration: BoxDecoration(
-                      color: pillBg,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: pillBorder),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEAF1FF),
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            _lpInitial(gFFI.userModel.displayNameOrUserName),
-                            style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF2F6BFF)),
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 130),
-                          child: Text(
-                            gFFI.userModel.displayNameOrUserName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: textColor),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        InkWell(
-                          onTap: () async {
-                            await gFFI.userModel.logOut();
-                          },
-                          borderRadius: BorderRadius.circular(14),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 6),
-                            child: Text('退出',
-                                style: TextStyle(
-                                    fontSize: 12, color: subColor)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
+                  return _buildAccountMenu(
+                      context, pillBg, pillBorder, textColor, subColor);
                 }),
-                iconBtn(
-                  icon: Icons.refresh_rounded,
-                  tip: '刷新',
-                  onTap: () {
-                    if (gFFI.userModel.isLogin) {
-                      gFFI.groupModel.pull(force: true);
-                    }
-                  },
-                ),
-                iconBtn(
-                  icon: Icons.settings_outlined,
-                  tip: '设置',
-                  onTap: () {
-                    if (DesktopSettingPage.tabKeys.isNotEmpty) {
-                      DesktopSettingPage.switch2page(
-                          DesktopSettingPage.tabKeys[0]);
-                    }
-                  },
-                ),
               ],
             ),
           ),

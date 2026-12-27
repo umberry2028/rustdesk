@@ -98,15 +98,8 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
             backgroundColor: Colors.transparent,
             body: DesktopTab(
               controller: tabController,
-              tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: ActionIcon(
-                  message: 'Settings',
-                  icon: IconFont.menu,
-                  onTap: DesktopTabPage.onAddSetting,
-                  isClose: false,
-                ),
-              ),
+              lpMinimalBar: true,
+              // 设置入口已合并到首页头像下拉菜单，不再重复常驻齿轮按钮
             ))));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget
