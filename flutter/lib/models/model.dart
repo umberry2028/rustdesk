@@ -397,6 +397,10 @@ class FfiModel with ChangeNotifier {
         parent.target?.serverModel.onClientRemove(evt);
       } else if (name == 'update_quality_status') {
         parent.target?.qualityMonitorModel.updateQualityStatus(evt);
+      } else if (name == 'reconnect-status') {
+        parent.target?.qualityMonitorModel.updateReconnectStatus(
+            int.tryParse('${evt['attempt'] ?? '0'}') ?? 0,
+            int.tryParse('${evt['max'] ?? '0'}') ?? 0);
       } else if (name == 'update_block_input_state') {
         updateBlockInputState(evt, peerId);
       } else if (name == 'update_privacy_mode') {
@@ -3924,10 +3928,38 @@ class QualityMonitorModel with ChangeNotifier {
 
   QualityMonitorModel(this.parent);
   var _show = false;
+  var _reconnectAttempt = 0;
+  var _reconnectMax = 0;
   final _data = QualityMonitorData();
 
   bool get show => _show;
   QualityMonitorData get data => _data;
+
+  /// 正在重连时显示「正在重连 1/3」，连接成功或放弃后清空。
+  String? get reconnectText {
+    if (_reconnectAttempt <= 0) return null;
+    return '正在重连 $_reconnectAttempt/$_reconnectMax';
+  }
+
+  /// 一行看清当前传输通道：直连 UDP / 中继 TCP / WSS 等。
+  String? get connectionLabel {
+    final ffiModel = parent.target?.ffiModel;
+    if (ffiModel == null) return null;
+    final direct = ffiModel.direct;
+    final secure = ffiModel.secure;
+    if (direct == null || secure == null) return null;
+    var transport = ffiModel.cachedPeerData.streamType;
+    if (transport.isEmpty) transport = '-';
+    if (transport == 'Relay') transport = 'TCP';
+    return '${direct ? '直连' : '中继'} $transport · ${secure ? '加密' : '未加密'}';
+  }
+
+  void updateReconnectStatus(int attempt, int max) {
+    if (_reconnectAttempt == attempt && _reconnectMax == max) return;
+    _reconnectAttempt = attempt;
+    _reconnectMax = max;
+    notifyListeners();
+  }
 
   // Only a WebRTC session on the web names its transport here: web has no
   // session tab to show it on (the desktop tab's tooltip already does), and
@@ -3942,14 +3974,7 @@ class QualityMonitorModel with ChangeNotifier {
   }
 
   checkShowQualityMonitor(SessionID sessionId) async {
-    // LP Remote：极简模式不显示半透明的性能/刷新率浮层
-    if (bind.isCustomClient()) {
-      if (_show) {
-        _show = false;
-        notifyListeners();
-      }
-      return;
-    }
+    // 栖联 LS Link：默认显示连接状态浮层，可在工具栏「显示质量监控」中关闭。
     final show = await bind.sessionGetToggleOption(
             sessionId: sessionId, arg: 'show-quality-monitor') ==
         true;

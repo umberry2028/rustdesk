@@ -34,7 +34,7 @@ use std::{
     ops::{Deref, DerefMut},
     str::FromStr,
     sync::{
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc, Mutex, RwLock,
     },
     time::SystemTime,
@@ -58,7 +58,10 @@ mod mobile_wheel;
 
 const CHANGE_RESOLUTION_VALID_TIMEOUT_SECS: u64 = 15;
 
-#[derive(Clone, Default)]
+/// Backoff delays (seconds) for automatic reconnect after an unintended disconnect.
+const AUTO_RECONNECT_DELAYS_SECS: [u64; 3] = [3, 6, 12];
+
+#[derive(Clone)]
 pub struct Session<T: InvokeUiSession> {
     pub password: String,
     pub args: Vec<String>,
@@ -75,12 +78,45 @@ pub struct Session<T: InvokeUiSession> {
     // Indicate whether the session is reconnected.
     // Used to auto start file transfer after reconnection.
     pub reconnect_count: Arc<AtomicUsize>,
+    // One-shot "Connect via relay" for the current round only. Never written into
+    // the peer's config, so the next reconnect can go back to UDP/TCP.
+    pub one_shot_relay: Arc<AtomicBool>,
+    // Controlled automatic reconnect on unintended disconnects.
+    pub auto_reconnect_enabled: Arc<AtomicBool>,
+    pub auto_reconnect_attempts: Arc<AtomicUsize>,
     pub last_audit_note: Arc<Mutex<String>>,
     pub audit_guid: Arc<Mutex<String>>,
     // Every cursor shape as the peer sent it, compressed, by the id the UI knows it by. The
     // peer sends a shape once, and a window asks for it whenever it has to draw it again.
     #[cfg(feature = "flutter")]
     pub cursor_shapes: Arc<RwLock<HashMap<u64, CursorData>>>,
+}
+
+impl<T: InvokeUiSession + Default> Default for Session<T> {
+    fn default() -> Self {
+        Self {
+            password: Default::default(),
+            args: Default::default(),
+            lc: Default::default(),
+            sender: Default::default(),
+            thread: Default::default(),
+            ui_handler: Default::default(),
+            server_keyboard_enabled: Default::default(),
+            server_file_transfer_enabled: Default::default(),
+            server_clipboard_enabled: Default::default(),
+            last_change_display: Default::default(),
+            connection_round_state: Default::default(),
+            printer_names: Default::default(),
+            reconnect_count: Default::default(),
+            one_shot_relay: Default::default(),
+            auto_reconnect_enabled: Arc::new(AtomicBool::new(true)),
+            auto_reconnect_attempts: Default::default(),
+            last_audit_note: Default::default(),
+            audit_guid: Default::default(),
+            #[cfg(feature = "flutter")]
+            cursor_shapes: Default::default(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -1336,16 +1372,11 @@ impl<T: InvokeUiSession> Session<T> {
         }
         drop(connection_round_state_lock);
 
-        // override only if true
-        if true == force_relay {
-            let mut lc = self.lc.write().unwrap();
-            lc.force_relay = true;
-            // An explicit retry-via-relay is a decision about this peer, not transport
-            // necessity: Relay-only ICE for this round like any force-always-relay session,
-            // and it is the one kind of relay that belongs in the peer's saved config.
-            lc.policy_relay = true;
-            lc.peer_relay = true;
-        }
+        // "Connect via relay" applies only to this connection round. Persisting
+        // force_relay/policy_relay/peer_relay into the peer config would lock the
+        // peer onto relay forever, even after the network recovers and UDP/TCP
+        // direct punching works again.
+        self.one_shot_relay.store(force_relay, Ordering::SeqCst);
         self.lc.write().unwrap().peer_info = None;
         self.reconnect_count.fetch_add(1, Ordering::SeqCst);
         self.start_round();
@@ -1432,6 +1463,13 @@ impl<T: InvokeUiSession> Session<T> {
 
     pub fn close(&self) {
         self.send(Data::Close);
+    }
+
+    /// Explicit close from the UI. Disables automatic reconnect before asking
+    /// the current round to stop.
+    pub fn close_by_ui(&self) {
+        self.auto_reconnect_enabled.store(false, Ordering::SeqCst);
+        self.close();
     }
 
     pub fn continue_insecure_connection(&self, continue_insecure: bool) {
@@ -1721,6 +1759,8 @@ pub trait InvokeUiSession: Send + Sync + Clone + 'static + Sized + Default {
     fn close_success(&self);
     fn update_quality_status(&self, qs: QualityStatus);
     fn set_connection_type(&self, is_secured: bool, direct: bool, stream_type: &str);
+    #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
+    fn push_reconnect_status(&self, _attempt: usize, _max: usize) {}
     fn set_fingerprint(&self, fingerprint: String);
     fn job_error(&self, id: i32, err: String, file_num: i32);
     fn job_done(&self, id: i32, file_num: i32);
@@ -1794,6 +1834,26 @@ impl<T: InvokeUiSession> FileManager for Session<T> {}
 impl<T: InvokeUiSession> Interface for Session<T> {
     fn is_round_current(&self, round: u32) -> bool {
         self.connection_round_state.lock().unwrap().is_current(round)
+    }
+
+    fn is_force_relay(&self) -> bool {
+        self.get_lch().read().unwrap().force_relay
+            || self.one_shot_relay.load(Ordering::SeqCst)
+    }
+
+    fn is_policy_relay(&self) -> bool {
+        self.get_lch().read().unwrap().policy_relay
+            || self.one_shot_relay.load(Ordering::SeqCst)
+    }
+
+    fn suppress_auto_reconnect_error(&self) -> bool {
+        self.auto_reconnect_enabled.load(Ordering::SeqCst)
+            && self.auto_reconnect_attempts.load(Ordering::SeqCst)
+                < AUTO_RECONNECT_DELAYS_SECS.len()
+    }
+
+    fn disable_auto_reconnect(&self) {
+        self.auto_reconnect_enabled.store(false, Ordering::SeqCst);
     }
 
     fn get_lch(&self) -> Arc<RwLock<LoginConfigHandler>> {
@@ -2087,9 +2147,41 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
         crate::port_forward::wait_for_tunnel_close_reasons().await;
         return;
     }
-    let mut remote = Remote::new(handler, receiver, sender);
+    let mut remote = Remote::new(handler.clone(), receiver, sender);
     remote.io_loop(&key, &token, round).await;
     let _ = remote.sync_jobs_status_to_local().await;
+
+    // Automatically recover from unintended disconnects (network switching,
+    // relay hiccups, sleep/wake) with capped exponential backoff. Explicit
+    // closes, auth failures and non-retryable errors opt out via
+    // `allow_auto_reconnect` / `auto_reconnect_enabled`.
+    if remote.allow_auto_reconnect
+        && handler.auto_reconnect_enabled.load(Ordering::SeqCst)
+        && handler.is_round_current(round)
+    {
+        let attempt = handler.auto_reconnect_attempts.fetch_add(1, Ordering::SeqCst);
+        if let Some(&delay_secs) = AUTO_RECONNECT_DELAYS_SECS.get(attempt) {
+            log::info!(
+                "Auto reconnect {}/{} in {}s for {}",
+                attempt + 1,
+                AUTO_RECONNECT_DELAYS_SECS.len(),
+                delay_secs,
+                handler.get_id()
+            );
+            handler
+                .ui_handler
+                .push_reconnect_status(attempt + 1, AUTO_RECONNECT_DELAYS_SECS.len());
+            tokio::time::sleep(TokioDuration::from_secs(delay_secs)).await;
+            if handler.auto_reconnect_enabled.load(Ordering::SeqCst)
+                && handler.is_round_current(round)
+            {
+                handler.start_round();
+            }
+        } else {
+            log::info!("Auto reconnect attempts exhausted for {}", handler.get_id());
+            handler.ui_handler.push_reconnect_status(0, 0);
+        }
+    }
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]

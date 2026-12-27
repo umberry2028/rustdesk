@@ -104,6 +104,9 @@ pub struct Remote<T: InvokeUiSession> {
     sent_close_reason: bool,
     cursor_dedupe: CursorDedupe,
     trusted_device: crate::trusted_devices::client::Session,
+    // Cleared when the disconnect was intentional (user Close, peer CloseReason,
+    // auth failure), so the session does not auto-reconnect against the user's will.
+    pub(crate) allow_auto_reconnect: bool,
 }
 
 #[derive(Default)]
@@ -158,6 +161,7 @@ impl<T: InvokeUiSession> Remote<T> {
             sent_close_reason: false,
             cursor_dedupe: Default::default(),
             trusted_device: Default::default(),
+            allow_auto_reconnect: true,
         }
     }
 
@@ -215,6 +219,11 @@ impl<T: InvokeUiSession> Remote<T> {
                     .lock()
                     .unwrap()
                     .set_connected();
+                self.handler
+                    .auto_reconnect_attempts
+                    .store(0, Ordering::SeqCst);
+                #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
+                self.handler.ui_handler.push_reconnect_status(0, 0);
                 let is_secured = peer.is_secured();
                 let trust = crate::trusted_devices::client::Session::new(
                     &self.handler.lc.read().unwrap(),
@@ -227,6 +236,7 @@ impl<T: InvokeUiSession> Remote<T> {
                         self.handler.lc.write().unwrap().enable_trusted_devices = false;
                     }
                     Err(error) => {
+                        self.allow_auto_reconnect = false;
                         self.handler.on_error(&error.to_string());
                         self.handle_disconnected(round);
                         return;
@@ -246,6 +256,7 @@ impl<T: InvokeUiSession> Remote<T> {
                     && !crate::common::is_direct_ip_access(&self.handler.get_id())
                     && !client::confirm_insecure_connection(&self.handler, &mut self.receiver).await
                 {
+                    self.allow_auto_reconnect = false;
                     self.send_close_reason(&mut peer, "").await;
                     if kcp.is_some() {
                         tokio::time::sleep(KCP_CLOSE_REASON_FLUSH_DELAY).await;
@@ -322,7 +333,7 @@ impl<T: InvokeUiSession> Remote<T> {
                                     self.handler.msgbox("restarting", "Restarting remote device", "Connection in progress. Please wait.", "");
                                 } else {
                                     log::info!("Reset by the peer");
-                                    self.handler.msgbox("error", "Connection Error", "Reset by the peer", "");
+                                    self.report_connection_error("Connection Error", "Reset by the peer");
                                 }
                                 break;
                             }
@@ -340,12 +351,12 @@ impl<T: InvokeUiSession> Remote<T> {
                         }
                         _ = self.timer.tick() => {
                             if last_recv_time.elapsed() >= SEC30 {
-                                self.handler.msgbox("error", "Connection Error", "Timeout", "");
+                                self.report_connection_error("Connection Error", "Timeout");
                                 break;
                             }
                             if !self.read_jobs.is_empty() {
                                 if let Err(err) = fs::handle_read_jobs(&mut self.read_jobs, &mut peer).await {
-                                    self.handler.msgbox("error", "Connection Error", &err.to_string(), "");
+                                    self.report_connection_error("Connection Error", &err.to_string());
                                     break;
                                 }
                                 self.update_jobs_status();
@@ -388,7 +399,7 @@ impl<T: InvokeUiSession> Remote<T> {
                                 // waits for a click, where the timeout this arrives ahead of is
                                 // retryable and reconnects on its own. Keep that message for it.
                                 #[cfg(not(feature = "flutter"))]
-                                self.handler.msgbox("error", "Connection Error", "Timeout", "");
+                                self.report_connection_error("Connection Error", "Timeout");
                                 break;
                             }
                             let elapsed = fps_instant.elapsed().as_millis();
@@ -472,7 +483,21 @@ impl<T: InvokeUiSession> Remote<T> {
         }
     }
 
+    /// Show a connection error unless the session is about to auto-reconnect.
+    /// Suppressing intermediate dialogs avoids a storm of popups while retrying.
+    fn report_connection_error(&self, title: &str, text: &str) {
+        if self.allow_auto_reconnect && self.handler.suppress_auto_reconnect_error() {
+            log::info!("Suppress '{}: {}' while auto reconnecting", title, text);
+            return;
+        }
+        self.handler.msgbox("error", title, text, "");
+    }
+
     fn handle_disconnected(&self, round: u32) {
+        if self.handler.is_round_current(round) {
+            // A one-shot relay retry must not leak into the next auto-reconnect round.
+            self.handler.one_shot_relay.store(false, Ordering::SeqCst);
+        }
         // set_disconnected_ok is used to check if new connection round is started.
         let _set_disconnected_ok = self
             .handler
@@ -771,6 +796,7 @@ impl<T: InvokeUiSession> Remote<T> {
     async fn handle_msg_from_ui(&mut self, data: Data, peer: &mut Stream) -> bool {
         match data {
             Data::Close => {
+                self.allow_auto_reconnect = false;
                 self.send_close_reason(peer, "").await;
                 if peer.is_webrtc() {
                     // Reconnect starts the next round without waiting for this one, and that
@@ -1786,6 +1812,7 @@ impl<T: InvokeUiSession> Remote<T> {
                 {
                     Some(login_response::Union::Error(err)) => {
                         if !self.handler.handle_login_error(&err) {
+                            self.allow_auto_reconnect = false;
                             return false;
                         }
                     }
@@ -2391,6 +2418,7 @@ impl<T: InvokeUiSession> Remote<T> {
                     }
                     Some(misc::Union::CloseReason(c)) => {
                         log::info!("Received CloseReason from the controlled side: {c:?}");
+                        self.allow_auto_reconnect = false;
                         self.sent_close_reason = true; // The controlled end will close, no need to send close reason
                         self.handler.msgbox("error", "Connection Error", &c, "");
                         return false;

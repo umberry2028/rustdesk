@@ -671,6 +671,18 @@ impl FlutterHandler {
 }
 
 impl InvokeUiSession for FlutterHandler {
+    #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
+    fn push_reconnect_status(&self, attempt: usize, max: usize) {
+        self.push_event(
+            "reconnect-status",
+            &[
+                ("attempt", &attempt.to_string()),
+                ("max", &max.to_string()),
+            ],
+            &[],
+        );
+    }
+
     // On the event stream, so that it keeps its order with the cursor_id events around it.
     fn set_cursor_data(&self, cd: CursorData) {
         let colors = cd.colors.to_vec();
@@ -2130,7 +2142,7 @@ pub mod sessions {
             .map(|(_, session)| session.clone())
             .collect();
         for session in sessions {
-            session.close();
+            session.close_by_ui();
             session
                 .ui_handler
                 .push_event::<&str>("close_connection", &[], &[]);
@@ -2195,7 +2207,7 @@ pub mod sessions {
             for session_id in session_ids {
                 session.close_event_stream(session_id);
             }
-            session.close();
+            session.close_by_ui();
         }
         sessions.len()
     }

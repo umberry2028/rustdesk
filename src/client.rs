@@ -2986,8 +2986,12 @@ impl LoginConfigHandler {
         if !login_method.is_empty() && !self.set_login_method(login_method) {
             log::warn!("Failed to initialize login method: {}", login_method);
         }
-        let config = self.load_config();
+        let mut config = self.load_config();
         self.remember = !config.password.is_empty();
+        // 栖联 LS Link：连接状态浮层默认开启，用户可在工具栏菜单中关闭。
+        if crate::common::is_custom_client() {
+            config.show_quality_monitor.v = true;
+        }
         self.config = config;
 
         let conn_token = conn_token
@@ -5037,6 +5041,15 @@ pub trait Interface: Send + Clone + 'static + Sized {
         self.get_lch().read().unwrap().policy_relay
     }
 
+    /// Whether an error dialog should be suppressed because automatic reconnect
+    /// is still available. Overridden by interactive sessions.
+    fn suppress_auto_reconnect_error(&self) -> bool {
+        false
+    }
+
+    /// Called when a non-retryable error rules out automatic reconnect.
+    fn disable_auto_reconnect(&self) {}
+
     fn get_switch_code(&self) -> String {
         match self.get_lch().read().unwrap().switch_uuid.clone() {
             Some(u) if !u.is_empty() => {
@@ -5070,6 +5083,16 @@ pub trait Interface: Send + Clone + 'static + Sized {
             // Flutter treats this as a reconnect control event. The text is kept
             // for legacy UI and existing translation reuse.
             self.msgbox("restarting", "Restarting remote device", "Connection in progress. Please wait.", "");
+            return;
+        }
+
+        // Offline / bad password / unsupported / restricted errors must not be
+        // retried automatically; let the UI show the error right away.
+        let retryable = check_if_retry("error", title, &text, direct == Some(true) && !received);
+        if !retryable {
+            self.disable_auto_reconnect();
+        } else if self.suppress_auto_reconnect_error() {
+            log::info!("Suppress connection error while auto reconnecting: {err}");
             return;
         }
 

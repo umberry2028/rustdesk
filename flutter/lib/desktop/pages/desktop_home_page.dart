@@ -54,6 +54,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var watchIsCanRecordAudio = false;
   Timer? _updateTimer;
   bool isCardClosed = false;
+  bool _showSecurityTip = false;
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
@@ -345,6 +346,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               ],
             ),
           ),
+          if (_showSecurityTip)
+            _buildSecurityTip(context, pillBg, pillBorder, textColor, subColor),
           Expanded(
             child: Center(
               child: ConstrainedBox(
@@ -358,6 +361,67 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 首次启动的安全基线提示：给本机设置独立固定密码、建议开启 2FA、保持隧道关闭。
+  /// 点「不再提示」后写入本地配置，不再打扰。
+  Widget _buildSecurityTip(BuildContext context, Color pillBg, Color pillBorder,
+      Color textColor, Color subColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: pillBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: pillBorder),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.verified_user_outlined,
+                size: 18, color: Color(0xFF2F6BFF)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('安全建议',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: textColor)),
+                  const SizedBox(height: 2),
+                  Text(
+                      '给本机设置独立固定密码（不要用 Windows 登录密码代替），建议开启两步验证；不需要 TCP 隧道时保持关闭。',
+                      style: TextStyle(
+                          fontSize: 12, color: subColor, height: 1.35)),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                DesktopTabPage.onAddSetting();
+                if (DesktopSettingPage.tabKeys.contains(SettingsTabKey.safety)) {
+                  DesktopSettingPage.switch2page(SettingsTabKey.safety);
+                }
+              },
+              child: const Text('去设置'),
+            ),
+            IconButton(
+              tooltip: '不再提示',
+              icon: Icon(Icons.close, size: 16, color: subColor),
+              onPressed: () async {
+                await bind.mainSetLocalOption(
+                    key: 'lp-security-tip-seen', value: 'Y');
+                if (mounted) {
+                  setState(() => _showSecurityTip = false);
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1019,6 +1083,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   void initState() {
     super.initState();
+    if (bind.isCustomClient()) {
+      _showSecurityTip =
+          bind.mainGetLocalOption(key: 'lp-security-tip-seen') != 'Y';
+    }
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
       final error = await bind.mainGetError();

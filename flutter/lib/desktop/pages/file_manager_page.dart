@@ -343,6 +343,21 @@ class _FileManagerPageState extends State<FileManagerPage>
                                 hoverColor: MyTheme.accent80,
                               ),
                             ),
+                            Offstage(
+                              offstage: !jobController.canRetryJob(item),
+                              child: MenuButton(
+                                tooltip: translate("Retry"),
+                                onPressed: () {
+                                  jobController.retryJob(item.id);
+                                },
+                                child: SvgPicture.asset(
+                                  "assets/refresh.svg",
+                                  colorFilter: svgColor(Colors.white),
+                                ),
+                                color: MyTheme.accent,
+                                hoverColor: MyTheme.accent80,
+                              ),
+                            ),
                             MenuButton(
                               tooltip: translate("Delete"),
                               child: SvgPicture.asset(

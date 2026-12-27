@@ -1345,10 +1345,16 @@ pub fn get_webrtc_enabled() -> bool {
 
 pub fn get_local_option(key: &str) -> String {
     let v = LocalConfig::get_option(key);
-    // LP Remote: 自建服务器默认也开启 UDP 打洞（上游对非公共服务器默认关闭），
-    // 让直连优先走 UDP，失败时再回退 TCP 打洞/中继。
-    if key == keys::OPTION_ENABLE_UDP_PUNCH && v.is_empty() {
-        return "Y".to_owned();
+    // 栖联 LS Link：自建服务器默认也开启 UDP 打洞、IPv6 打洞与 WebRTC 直连
+    // （上游对非公共服务器默认关闭），让直连优先走 UDP/WebRTC，失败时再回退
+    // TCP 打洞/中继；用户在本地配置中显式写 N 仍可关闭。
+    if is_custom_client() && v.is_empty() {
+        if key == keys::OPTION_ENABLE_UDP_PUNCH
+            || key == keys::OPTION_ENABLE_IPV6_PUNCH
+            || key == keys::OPTION_ENABLE_WEBRTC
+        {
+            return "Y".to_owned();
+        }
     }
     if key == keys::OPTION_ENABLE_IPV6_PUNCH || key == keys::OPTION_ENABLE_WEBRTC {
         if v.is_empty() {

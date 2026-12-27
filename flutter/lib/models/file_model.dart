@@ -312,7 +312,9 @@ class FileModel {
       final toPath = otherSideData.directory.path;
       final isWindows = otherSideData.options.isWindows;
       final showHidden = otherSideData.options.showHidden;
-      final jobID = jobController.addTransferJob(entry, false);
+      final dest = PathUtil.join(toPath, entry.name, isWindows);
+      final jobID = jobController.addTransferJob(entry, false,
+          remote: dest, to: entry.path, showHidden: showHidden);
       jobController.registerTransferConflictBatch([jobID],
           batchId: int.tryParse(obj['batchId']?.toString() ?? ''));
       webSendLocalFiles(
@@ -672,7 +674,11 @@ class FileController {
     final transferJobs = <(Entry, int)>[];
     final transferJobIds = <int>[];
     for (var from in items.items) {
-      final jobID = jobController.addTransferJob(from, isRemoteToLocal);
+      final dest = PathUtil.join(toPath, from.name, isWindows);
+      final jobID = jobController.addTransferJob(from, isRemoteToLocal,
+          remote: isRemoteToLocal ? from.path : dest,
+          to: isRemoteToLocal ? dest : from.path,
+          showHidden: showHidden);
       // Keep this check before PathUtil.join: Rust does not receive the selected
       // root separately, and Web transfers bypass Rust validation.
       if (isRemoteToLocal &&
@@ -1140,7 +1146,8 @@ class JobController {
   }
 
   // return jobID
-  int addTransferJob(Entry from, bool isRemoteToLocal) {
+  int addTransferJob(Entry from, bool isRemoteToLocal,
+      {String remote = '', String to = '', bool showHidden = false}) {
     final jobID = JobController.jobID.next();
     jobTable.add(JobProgress()
       ..type = JobType.transfer
@@ -1149,8 +1156,50 @@ class JobController {
       ..totalSize = from.size
       ..state = JobState.inProgress
       ..id = jobID
-      ..isRemoteToLocal = isRemoteToLocal);
+      ..isRemoteToLocal = isRemoteToLocal
+      ..remote = remote
+      ..to = to
+      ..showHidden = showHidden);
     return jobID;
+  }
+
+  /// 失败或被取消的传输任务在 Rust 侧已被移除，无法原地 resume；
+  /// 这里按任务保存的原始路径重新注册并立即续传，实现一键重试。
+  bool canRetryJob(JobProgress job) =>
+      job.type == JobType.transfer &&
+      job.remote.isNotEmpty &&
+      job.to.isNotEmpty &&
+      (job.state == JobState.error ||
+          (job.state == JobState.done && job.err == 'cancel'));
+
+  Future<void> retryJob(int jobId) async {
+    final jobIndex = getJob(jobId);
+    if (jobIndex == -1) {
+      debugPrint("jobId $jobId is not exists");
+      return;
+    }
+    final job = jobTable[jobIndex];
+    if (!canRetryJob(job)) return;
+    job.err = "";
+    job.state = JobState.inProgress;
+    job.finishedSize = 0;
+    job.lastTransferredSize = 0;
+    job.fileNum = 0;
+    job.speed = 0;
+    job.recvJobRes = false;
+    jobTable.refresh();
+    final isRemote = job.isRemoteToLocal;
+    await bind.sessionAddJob(
+      sessionId: sessionId,
+      isRemote: isRemote,
+      includeHidden: job.showHidden,
+      actId: job.id,
+      path: isRemote ? job.remote : job.to,
+      to: isRemote ? job.to : job.remote,
+      fileNum: 0,
+    );
+    await bind.sessionResumeJob(
+        sessionId: sessionId, actId: job.id, isRemote: isRemote);
   }
 
   int addDeleteFileJob(Entry file, bool isRemote) {

@@ -585,8 +585,9 @@ class QualityMonitor extends StatelessWidget {
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
       value: qualityMonitorModel,
       child: Consumer<QualityMonitorModel>(
-          builder: (context, qualityMonitorModel, child) => qualityMonitorModel
-                  .show
+          builder: (context, qualityMonitorModel, child) =>
+              (qualityMonitorModel.show ||
+                      qualityMonitorModel.reconnectText != null)
               ? Container(
                   constraints: BoxConstraints(maxWidth: 200),
                   padding: const EdgeInsets.all(8),
@@ -594,6 +595,11 @@ class QualityMonitor extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (qualityMonitorModel.reconnectText != null)
+                        _row("状态", qualityMonitorModel.reconnectText!,
+                            rightColor: Colors.orange),
+                      _row("连接", qualityMonitorModel.connectionLabel ?? '-',
+                          rightColor: MyTheme.accent),
                       _row("Speed", qualityMonitorModel.data.speed ?? '-'),
                       _row("FPS", qualityMonitorModel.data.fps ?? '-'),
                       // let delay be 0 if fps is 0
