@@ -326,6 +326,22 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   ],
                 ),
                 const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      _showLanDialog(context, textColor, subColor),
+                  icon: Icon(Icons.wifi_find_outlined,
+                      size: 16, color: textColor),
+                  label: Text('局域网',
+                      style: TextStyle(fontSize: 12.5, color: textColor)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    side: BorderSide(color: pillBorder),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20)),
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Obx(() {
                   if (!gFFI.userModel.isLogin) {
                     return FilledButton(
@@ -421,6 +437,121 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 同局域网连接入口：广播发现设备 + 手动 IP 直连（均不依赖公网服务器）。
+  void _showLanDialog(BuildContext context, Color textColor, Color subColor) {
+    final ipController = TextEditingController();
+    bind.mainDiscover();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.wifi_find_outlined, size: 18),
+            const SizedBox(width: 8),
+            const Text('局域网连接',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('同一局域网可直接输入对方 IP 连接，无需经过中转服务器。',
+                  style: TextStyle(fontSize: 12, color: subColor)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: ipController,
+                      decoration: const InputDecoration(
+                        hintText: '192.168.1.10 或 192.168.1.10:21118',
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () {
+                      final ip = ipController.text.trim().replaceAll(' ', '');
+                      if (ip.isEmpty) return;
+                      Navigator.pop(dialogContext);
+                      connect(context, ip);
+                    },
+                    child: const Text('直连'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text('发现的局域网设备',
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: textColor)),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => bind.mainDiscover(),
+                    icon: const Icon(Icons.refresh, size: 15),
+                    label: const Text('重新扫描'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 190,
+                child: ListenableBuilder(
+                  listenable: gFFI.lanPeersModel,
+                  builder: (_, __) {
+                    final peers = gFFI.lanPeersModel.peers;
+                    if (peers.isEmpty) {
+                      return Center(
+                        child: Text('正在扫描…未发现设备可直接输入 IP',
+                            style: TextStyle(fontSize: 12.5, color: subColor)),
+                      );
+                    }
+                    return ListView.separated(
+                      itemCount: peers.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final p = peers[i];
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.computer_outlined, size: 18),
+                          title: Text(
+                              p.hostname.isNotEmpty ? p.hostname : p.id,
+                              style: TextStyle(fontSize: 13, color: textColor)),
+                          subtitle: Text('${p.username} · ${p.id}',
+                              style:
+                                  TextStyle(fontSize: 11.5, color: subColor)),
+                          onTap: () {
+                            Navigator.pop(dialogContext);
+                            connect(context, p.id);
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                  '提示：IP 直连需被控端在「设置 → 安全 → Enable direct IP access」开启；'
+                  '若发现不到设备，请检查 Windows 防火墙入站放行。',
+                  style:
+                      TextStyle(fontSize: 11.5, color: subColor, height: 1.35)),
+            ],
+          ),
         ),
       ),
     );

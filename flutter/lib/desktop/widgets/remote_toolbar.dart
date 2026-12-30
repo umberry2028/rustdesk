@@ -2608,6 +2608,7 @@ class _KeyboardMenu extends StatelessWidget {
         hoverColor: _ToolbarTheme.hoverBlueColor,
         menuChildrenGetter: (_) => [
               keyboardMode(),
+              lpChineseInput(),
               localKeyboardType(),
               inputSource(),
               Divider(),
@@ -2637,6 +2638,80 @@ class _KeyboardMenu extends StatelessWidget {
       }
     }
     return speedWidgets;
+  }
+
+  /// 栖联 LS Link：绕过远程 IME 转发限制，直接将本地输入法打出的中文上屏到对端光标处。
+  MenuButton lpChineseInput() {
+    return MenuButton(
+      child: const Text('输入中文（直接上屏）').paddingOnly(left: 26.0),
+      ffi: ffi,
+      onPressed: ffi.ffiModel.viewOnly
+          ? null
+          : () => _lpShowUnicodeInputDialog(context, ffi),
+    );
+  }
+
+  void _lpShowUnicodeInputDialog(BuildContext context, FFI ffi) {
+    final controller = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('输入中文'),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Focus(
+                onKeyEvent: (node, event) {
+                  if (event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.enter &&
+                      (HardwareKeyboard.instance.isControlPressed ||
+                          HardwareKeyboard.instance.isMetaPressed)) {
+                    final text = controller.text;
+                    if (text.isNotEmpty) {
+                      bind.sessionSendUnicodeText(
+                          sessionId: ffi.sessionId, text: text);
+                      Navigator.pop(dialogContext);
+                    }
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: '在此用本机输入法输入中文，发送后直接显示在对端光标处',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text('无需在对端安装中文输入法；Ctrl+Enter 发送',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final text = controller.text;
+              if (text.isEmpty) return;
+              bind.sessionSendUnicodeText(
+                  sessionId: ffi.sessionId, text: text);
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('发送到对端'),
+          ),
+        ],
+      ),
+    );
   }
 
   keyboardMode() {

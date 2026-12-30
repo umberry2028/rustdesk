@@ -1353,6 +1353,19 @@ pub fn legacy_keyboard_mode(event: &Event, mut key_event: KeyEvent) -> Vec<KeyEv
 
 #[inline]
 pub fn map_keyboard_mode(_peer: &str, event: &Event, key_event: KeyEvent) -> Vec<KeyEvent> {
+    // 栖联 LS Link：控制端 IME 上屏的中文等非 ASCII 字符直接走 Seq(Unicode) 注入，
+    // 不依赖被控端安装或启用对应输入法。
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if matches!(event.event_type, EventType::KeyPress(..)) {
+        if let Some(name) = event.unicode.as_ref().and_then(|u| u.name.as_deref()) {
+            if !name.is_empty() && !name.is_ascii() {
+                let mut evt = key_event.clone();
+                evt.set_seq(name.to_string());
+                return vec![evt];
+            }
+        }
+    }
+
     if let Some(evt) = windows_peer_special_key(_peer, event) {
         return vec![evt];
     }

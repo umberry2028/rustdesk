@@ -617,6 +617,19 @@ pub fn session_switch_display(is_desktop: bool, session_id: SessionID, value: Ve
     sessions::session_switch_display(is_desktop, session_id, value);
 }
 
+/// 栖联 LS Link：直接向被控端注入 Unicode 文本（中文输入兜底，不依赖对端输入法）。
+pub fn session_send_unicode_text(session_id: SessionID, text: String) {
+    if text.is_empty() {
+        return;
+    }
+    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+        let mut evt = base::message_proto::KeyEvent::new();
+        evt.set_seq(text);
+        evt.down = true;
+        session.send_key_event(&evt);
+    }
+}
+
 pub fn session_handle_flutter_key_event(
     session_id: SessionID,
     character: String,
@@ -1207,7 +1220,12 @@ pub fn main_is_using_public_server() -> bool {
 }
 
 pub fn main_discover() {
-    discover();
+    // 栖联 LS Link：扫描需要约 3 秒，放到后台线程避免阻塞 UI。
+    std::thread::spawn(|| {
+        if let Err(err) = discover() {
+            log::warn!("LAN discovery failed: {}", err);
+        }
+    });
 }
 
 pub fn main_get_api_server() -> String {

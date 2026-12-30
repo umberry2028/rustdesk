@@ -2657,6 +2657,22 @@ connectMainDesktop(String id,
   }
 }
 
+/// 判断是否为 IP / IP:端口 / host:端口 形式的直连地址（而非设备 ID）。
+bool _isDirectIpId(String id) {
+  final s = id.trim();
+  if (s.isEmpty) return false;
+  final hostPart = s.contains(':') ? s.substring(0, s.lastIndexOf(':')) : s;
+  final parts = hostPart.split('.');
+  if (parts.length == 4 &&
+      parts.every((p) {
+        final n = int.tryParse(p);
+        return n != null && n >= 0 && n <= 255;
+      })) {
+    return true;
+  }
+  return s.contains(':');
+}
+
 /// Connect to a peer with [id].
 /// If [isFileTransfer], starts a session only for file transfer.
 /// If [isViewCamera], starts a session only for view camera.
@@ -2675,9 +2691,11 @@ connect(BuildContext context, String id,
     bool? isSharedPassword,
     String loginMethod = ''}) async {
   if (id == '') return;
-  // LP Remote：每台设备安装后自动生成独立访问密码，连接时按设备 ID 从服务端取回，
-  // 账号名下设备无需手动输入密码；取不到时（老版本设备）回退到旧统一密码。
-  if ((password == null || password.isEmpty) &&
+  // 栖联 LS Link：IP / IP:端口 直连不走账号设备表，不能套用服务端按设备 ID 查出的密码，
+  // 否则会错误地填入旧统一密码，导致使用独立密码的设备无法直连；留空让对端提示输入密码。
+  final directIp = _isDirectIpId(id);
+  if (!directIp &&
+      (password == null || password.isEmpty) &&
       connToken == null &&
       isSharedPassword != true) {
     password = await lpFetchPeerPassword(id);
@@ -2689,11 +2707,11 @@ connect(BuildContext context, String id,
     try {
       if (Get.isRegistered<IDTextEditingController>()) {
         final idController = Get.find<IDTextEditingController>();
-        idController.text = formatID(id);
+        idController.text = directIp ? id : formatID(id);
       }
       if (Get.isRegistered<TextEditingController>()) {
         final fieldTextEditingController = Get.find<TextEditingController>();
-        fieldTextEditingController.text = formatID(id);
+        fieldTextEditingController.text = directIp ? id : formatID(id);
       }
     } catch (_) {}
   }
