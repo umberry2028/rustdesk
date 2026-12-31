@@ -1222,9 +1222,7 @@ pub fn main_is_using_public_server() -> bool {
 pub fn main_discover() {
     // 栖联 LS Link：扫描需要约 3 秒，放到后台线程避免阻塞 UI。
     std::thread::spawn(|| {
-        if let Err(err) = discover() {
-            log::warn!("LAN discovery failed: {}", err);
-        }
+        discover();
     });
 }
 
