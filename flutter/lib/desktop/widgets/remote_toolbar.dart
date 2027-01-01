@@ -2608,7 +2608,7 @@ class _KeyboardMenu extends StatelessWidget {
         hoverColor: _ToolbarTheme.hoverBlueColor,
         menuChildrenGetter: (_) => [
               keyboardMode(),
-              lpChineseInput(),
+              lpChineseInput(context),
               localKeyboardType(),
               inputSource(),
               Divider(),
@@ -2641,13 +2641,13 @@ class _KeyboardMenu extends StatelessWidget {
   }
 
   /// 栖联 LS Link：绕过远程 IME 转发限制，直接将本地输入法打出的中文上屏到对端光标处。
-  MenuButton lpChineseInput() {
+  MenuButton lpChineseInput(BuildContext menuContext) {
     return MenuButton(
       child: const Text('输入中文（直接上屏）').paddingOnly(left: 26.0),
       ffi: ffi,
       onPressed: ffi.ffiModel.viewOnly
           ? null
-          : () => _lpShowUnicodeInputDialog(context, ffi),
+          : () => _lpShowUnicodeInputDialog(menuContext, ffi),
     );
   }
 
